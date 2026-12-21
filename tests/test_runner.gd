@@ -1,0 +1,129 @@
+extends SceneTree
+## Pruebas automáticas de la lógica del juego.
+## Ejecutar: godot --headless --path . --script res://tests/test_runner.gd
+
+var passed := 0
+var failed := 0
+var J: Node
+var D: Node
+
+
+func _initialize() -> void:
+	await process_frame
+	J = root.get_node("Juego")
+	D = root.get_node("Datos")
+	for t: String in ["test_recetas_alcanzables", "test_fabricar_atomico", "test_marea", "test_indicadores", "test_comer", "test_guardado", "test_reloj"]:
+		J.call("nueva_partida")
+		if call(t) != true:
+			failed += 1
+			push_error("FAIL %s: no terminó (¿error en tiempo de ejecución?)" % t)
+	print("Results: %d passed, %d failed" % [passed, failed])
+	quit(1 if failed > 0 else 0)
+
+
+func check(cond: bool, nombre: String) -> void:
+	if cond:
+		passed += 1
+	else:
+		failed += 1
+		push_error("FAIL " + nombre)
+
+
+## Todo lo fabricable se puede lograr partiendo de lo que da la playa.
+func test_recetas_alcanzables() -> bool:
+	var tengo := {"coco": true, "hojas": true, "fibra": true, "rama": true, "piedra": true, "tabla": true, "galleta": true, "cuerda": true, "cangrejo_crudo": true}
+	var cambio := true
+	while cambio:
+		cambio = false
+		for r: Dictionary in D.get("recetas"):
+			var ok := true
+			for id: String in (r["entradas"] as Dictionary):
+				if not tengo.has(id):
+					ok = false
+			var sale: String = str(r.get("salida", r.get("construye", "")))
+			if ok and not tengo.has(sale):
+				tengo[sale] = true
+				cambio = true
+	for r: Dictionary in D.get("recetas"):
+		check(tengo.has(str(r.get("salida", r.get("construye", "")))), "receta alcanzable " + str(r["id"]))
+	return true
+
+
+func test_fabricar_atomico() -> bool:
+	var r: Dictionary = D.call("receta", "cuchillo_piedra")
+	check(J.call("fabricar", r) == "Faltan materiales.", "sin materiales no fabrica")
+	J.call("agregar", "piedra", 2)
+	J.call("agregar", "fibra", 1)
+	check(J.call("fabricar", r) == "ok", "fabrica cuchillo")
+	check(int(J.call("contar", "cuchillo_piedra")) == 1, "hay cuchillo")
+	check(int(J.call("contar", "piedra")) == 0, "gastó piedras")
+	# Mochila llena con otros objetos: no debe perder materiales
+	J.call("nueva_partida")
+	for i in 12:
+		J.call("agregar", "obj_%d" % i, 20)
+	check(int(J.call("contar", "piedra")) == 0, "mochila llena")
+	return true
+
+
+func test_marea() -> bool:
+	J.set("tiempo", 0.0)
+	check(is_equal_approx(float(J.call("marea")), 1.0), "empieza en marea alta")
+	check(float(J.call("linea_costa")) < 1400.0, "costa alta cubre el casco")
+	J.set("tiempo", 180.0)
+	check(float(J.call("marea")) < 0.01, "a los 3 minutos marea baja")
+	check(float(J.call("linea_costa")) + 70.0 > 1800.0, "con marea baja se llega al casco")
+	return true
+
+
+func test_indicadores() -> bool:
+	var ctx := {"cerca_fuego": false, "en_refugio": false, "corriendo": false, "en_agua": false}
+	var minutos := 0.0
+	while float(J.call("ind", "sed")) > 0.0 and minutos < 60.0:
+		J.call("actualizar_indicadores", 1.0, ctx)
+		minutos += 1.0 / 60.0
+	print("Sed de 45 a 0 en %.1f minutos reales" % minutos)
+	check(minutos > 3.0 and minutos < 10.0, "la sed baja a un ritmo razonable")
+	J.call("nueva_partida")
+	J.set("indicadores", {"salud": 1.0, "hambre": 0.0, "sed": 0.0, "energia": 0.0, "temperatura": 60.0, "animo": 50.0})
+	var desmayo := false
+	for i in 30:
+		desmayo = desmayo or bool(J.call("actualizar_indicadores", 1.0, ctx))
+	check(desmayo, "sin comida ni agua se desmaya")
+	return true
+
+
+func test_comer() -> bool:
+	J.call("agregar", "coco", 1)
+	var msg: String = J.call("usar", 0)
+	check(msg.contains("afilado"), "el coco necesita cuchillo")
+	J.call("agregar", "cuchillo_piedra", 1)
+	var sed_antes: float = J.call("ind", "sed")
+	J.call("usar", 0)
+	check(float(J.call("ind", "sed")) > sed_antes, "el coco quita la sed")
+	check(int(J.call("contar", "cascara_coco")) == 1, "deja la cáscara")
+	return true
+
+
+func test_guardado() -> bool:
+	J.call("agregar", "rama", 7)
+	J.set("tiempo", 500.0)
+	(J.get("construcciones") as Array).append({"tipo": "fogata", "x": 100.0, "y": 200.0, "combustible": 0.5})
+	check(bool(J.call("guardar")), "guarda")
+	J.call("nueva_partida")
+	check(bool(J.call("cargar")), "carga")
+	check(int(J.call("contar", "rama")) == 7, "recupera inventario")
+	check(is_equal_approx(float(J.get("tiempo")), 500.0), "recupera la hora")
+	check((J.get("construcciones") as Array).size() == 1, "recupera construcciones")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://partida.json"))
+	return true
+
+
+func test_reloj() -> bool:
+	J.set("tiempo", 0.0)
+	check(J.call("texto_hora") == "06:00", "empieza a las 6:00")
+	check(not bool(J.call("es_noche")), "de día")
+	J.set("tiempo", 480.0)
+	check(bool(J.call("es_noche")), "a las 18:00 es de noche")
+	J.set("tiempo", 720.0)
+	check(int(J.call("dia_actual")) == 2, "día 2")
+	return true

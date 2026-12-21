@@ -1,0 +1,7 @@
+[
+  {"id": "cuchillo_piedra", "nombre": "Cuchillo de piedra", "entradas": {"piedra": 2, "fibra": 1}, "salida": "cuchillo_piedra", "cantidad": 1},
+  {"id": "cuerda", "nombre": "Cuerda", "entradas": {"fibra": 3}, "salida": "cuerda", "cantidad": 1},
+  {"id": "antorcha", "nombre": "Antorcha", "entradas": {"rama": 1, "fibra": 1}, "salida": "antorcha", "cantidad": 1},
+  {"id": "fogata", "nombre": "Fogata", "entradas": {"rama": 4, "piedra": 3}, "construye": "fogata"},
+  {"id": "refugio", "nombre": "Refugio de hojas", "entradas": {"rama": 5, "hojas": 6, "cuerda": 1}, "construye": "refugio"}
+]

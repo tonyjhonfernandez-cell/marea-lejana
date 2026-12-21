@@ -1,0 +1,6 @@
+# Archivos que Godot genera solo (no se suben)
+.godot/
+*.tmp
+/build/
+/export_credentials.cfg
+*.keystore

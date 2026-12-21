@@ -1,0 +1,15 @@
+{
+  "_nota": "Valores del juego. Se pueden cambiar sin tocar el código. Tiempos en segundos reales; consumos en puntos por segundo.",
+  "duracion_dia": 480,
+  "duracion_noche": 240,
+  "periodo_marea": 360,
+  "consumo_hambre": 0.09,
+  "consumo_sed": 0.15,
+  "consumo_energia": 0.06,
+  "consumo_energia_corriendo": 0.25,
+  "consumo_animo": 0.025,
+  "consumo_animo_noche_sin_fuego": 0.04,
+  "dano_por_indicador_vacio": 0.45,
+  "recuperacion_salud": 0.15,
+  "dias_para_reaparecer": 1
+}
