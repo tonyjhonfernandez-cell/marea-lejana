@@ -104,6 +104,10 @@ for nombre, (x0, y0, x1, y1) in objetos.items():
 # Franja de marea: de la arena seca hasta el mar abierto, por la orilla de abajo y la del este
 mar_m = mar & ~huella_barco
 mar_m = cv2.morphologyEx(mar_m.astype(np.uint8), cv2.MORPH_OPEN, np.ones((7, 7), np.uint8)).astype(bool)
+# Solo el agua conectada al borde de la imagen es mar (el baúl azul y la pintura del casco no lo son)
+n_, etiquetas = cv2.connectedComponents(mar_m.astype(np.uint8))
+borde_ids = set(np.unique(np.concatenate([etiquetas[-1, :], etiquetas[:, -1], etiquetas[:, 0]]))) - {0}
+mar_m = np.isin(etiquetas, list(borde_ids))
 dist_mar = cv2.distanceTransform((~mar_m).astype(np.uint8), cv2.DIST_L2, 5)
 BANDA = 120 * K
 marea = np.clip(1.0 - dist_mar / BANDA, 0, 1)

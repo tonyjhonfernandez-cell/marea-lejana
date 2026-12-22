@@ -15,6 +15,8 @@ var trozos: Array[Dictionary] = []   ## {id, origen, tam, ruta, info, capas: Ima
 var tiras_barco: Array[Sprite2D] = []
 var _imagenes_tiras: Array[Image] = []
 var _tortuga: Node2D
+var _palmera: Sprite2D
+var _img_palmera: Image
 
 
 func _configurar() -> void:
@@ -131,7 +133,10 @@ func _crear_contenido() -> void:
 		_imagenes_tiras.append(img)
 	var pal: Dictionary = info["palmera"]
 	var pp: Array = pal["pos"]
-	_sprite_ordenado(ruta_mapa + "palmera.png", o + Vector2(float(pp[0]), float(pp[1])), float(pal["orden_y"]) + o.y)
+	_palmera = _sprite_ordenado(ruta_mapa + "palmera.png", o + Vector2(float(pp[0]), float(pp[1])), float(pal["orden_y"]) + o.y)
+	_img_palmera = _palmera.texture.get_image()
+	if _img_palmera.is_compressed():
+		_img_palmera.decompress()
 	_crear_puntos(o, info)
 	_crear_construcciones()
 	for i in 4:
@@ -368,16 +373,21 @@ func _lugar_seco() -> Vector2:
 	return inicio
 
 
-## Inés queda detrás del barco si una tira tiene dibujo a la altura de su pecho y ella está más arriba que esa tira.
-func _detras_del_barco(p: Vector2) -> bool:
-	var pecho := p + Vector2(0, -40)
-	for i in tiras_barco.size():
-		var s := tiras_barco[i]
-		if p.y >= s.position.y:
-			continue
-		var l := pecho - s.position - s.offset
-		var img := _imagenes_tiras[i]
+## Inés queda tapada por un dibujo si está más arriba que su base y el dibujo cubre su cuerpo
+## (se miran varios puntos, de los pies a la cabeza).
+func _tapa(s: Sprite2D, img: Image, p: Vector2) -> bool:
+	if p.y >= s.position.y:
+		return false
+	for alto in [-10.0, -40.0, -75.0]:
+		var l: Vector2 = p + Vector2(0, alto) - s.position - s.offset
 		if l.x >= 0 and l.y >= 0 and l.x < img.get_width() and l.y < img.get_height() and img.get_pixel(int(l.x), int(l.y)).a > 0.5:
+			return true
+	return false
+
+
+func _detras_del_barco(p: Vector2) -> bool:
+	for i in tiras_barco.size():
+		if _tapa(tiras_barco[i], _imagenes_tiras[i], p):
 			return true
 	return false
 
@@ -405,6 +415,9 @@ func _process(delta: float) -> void:
 	var a := 0.45 if (not arriba and _detras_del_barco(p)) else 1.0
 	for s: Sprite2D in tiras_barco:
 		s.modulate.a = move_toward(s.modulate.a, a, delta * 3.0)
+	# La palmera también se aclara si Inés pasa por detrás (así nunca desaparece)
+	var ap := 0.4 if (not arriba and _tapa(_palmera, _img_palmera, p)) else 1.0
+	_palmera.modulate.a = move_toward(_palmera.modulate.a, ap, delta * 3.0)
 
 
 func _revisar_salidas() -> void:
