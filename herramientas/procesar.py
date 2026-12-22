@@ -47,8 +47,9 @@ mastiles = [
     [(1880, 380), (1960, 380), (1960, 640), (1880, 640)],          # obenques
     [(2030, 250), (2120, 280), (2130, 600), (2040, 600)],
 ]
-huella_barco = poly_mask(casco)
-sprite_m = huella_barco.copy()
+sprite_m = poly_mask(casco)
+# El bauprés va en alto: debajo de él se puede caminar (la huella del casco empieza en la proa)
+huella_barco = poly_mask(casco[2:])
 for m in mastiles:
     sprite_m |= poly_mask(m)
 # Rampa: el palo caído desde la arena hasta la cubierta
@@ -129,6 +130,12 @@ pisable |= poly_mask([(2215, 445), (2260, 345), (2330, 270), (2420, 170), (2500,
                       (2380, 290), (2310, 370), (2290, 450)])
 pisable |= poly_mask([(1960, 430), (2215, 440), (2300, 470), (2380, 520), (2400, 560), (2300, 600), (2100, 590), (1990, 560)]) & ~huella_barco
 pisable |= poly_mask([(430, 720), (620, 700), (640, 860), (600, 900), (430, 860)])  # repisa de las pozas
+# Sendero que entra a la selva del norte (pintado con quilting.py)
+if os.path.exists("camino_canvas.npy"):
+    cam = np.load("camino_canvas.npy")
+    alto_ext = cam.shape[0] - 280
+    franja = cv2.resize(cam[alto_ext:alto_ext + 280].astype(np.uint8), (W, int(round(280 * K))), interpolation=cv2.INTER_NEAREST).astype(bool)
+    pisable[:franja.shape[0]] |= franja
 pisable &= ~huella_barco
 pisable &= ~poly_mask([(415, 470), (460, 470), (460, 510), (415, 510)])          # tronco de la palmera
 # Las velas y la jarcia son claras como la arena: arriba a la derecha solo hay roca y selva (salvo el sendero)

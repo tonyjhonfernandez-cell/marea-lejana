@@ -1,1 +1,18 @@
-{"trozos": [{"id": "playa", "origen": [0, 0]}]}
+{
+ "trozos": [
+  {
+   "id": "playa",
+   "origen": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "selva",
+   "origen": [
+    0,
+    -1026
+   ]
+  }
+ ]
+}

@@ -15,6 +15,8 @@ var trozos: Array[Dictionary] = []   ## {id, origen, tam, ruta, info, capas: Ima
 var tiras_barco: Array[Sprite2D] = []
 var _imagenes_tiras: Array[Image] = []
 var _tortuga: Node2D
+var limites := Rect2()              ## Rectángulo de todo el mundo (puede empezar en Y negativa: la selva está arriba)
+var _trozo_actual := ""
 var _palmera: Sprite2D
 var _img_palmera: Image
 
@@ -26,6 +28,7 @@ func _configurar() -> void:
 	inicio = INICIO
 	entradas = {"inicio": INICIO, "acantilados": ENTRADA_ACANTILADOS}
 	var mundo: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://datos/mundo.json"))
+	var ini := Vector2.ZERO
 	var fin := Vector2.ZERO
 	for t: Dictionary in mundo["trozos"]:
 		var id := str(t["id"])
@@ -36,6 +39,8 @@ func _configurar() -> void:
 			"ruta": "res://arte/mundo/%s/" % id, "info": info, "cargado": false}
 		trozos.append(d)
 		fin = fin.max((d["origen"] as Vector2) + (d["tam"] as Vector2))
+		ini = ini.min(d["origen"] as Vector2)
+	limites = Rect2(ini, fin - ini)
 	mapa = fin
 	_demo_ruta = [Vector2(1640, 925), Vector2(1580, 1060), Vector2(1300, 1150), Vector2(1660, 1150), Vector2(2160, 775), Vector2(2250, 760), Vector2(2068, 700)]
 
@@ -85,6 +90,16 @@ func _actualizar_carga() -> void:
 			t["cargado"] = false
 
 
+func _ajustar_escala() -> void:
+	super._ajustar_escala()
+	if camara != null:
+		var s := escala.scale.x
+		camara.limit_left = int(limites.position.x * s)
+		camara.limit_top = int(limites.position.y * s)
+		camara.limit_right = int(limites.end.x * s)
+		camara.limit_bottom = int(limites.end.y * s)
+
+
 func _trozo_en(p: Vector2) -> Dictionary:
 	for t: Dictionary in trozos:
 		if Rect2(t["origen"], t["tam"]).has_point(p):
@@ -122,6 +137,7 @@ func _aplicar_ajustes() -> void:
 func _crear_contenido() -> void:
 	var info: Dictionary = trozos[0]["info"]
 	var o: Vector2 = trozos[0]["origen"]
+	_trozo_actual = "playa"
 	# El barco en tiras ordenadas por la altura de su casco, y la palmera de la izquierda
 	for tira: Dictionary in (info["barco"] as Dictionary)["tiras"]:
 		var p: Array = tira["pos"]
@@ -138,6 +154,9 @@ func _crear_contenido() -> void:
 	if _img_palmera.is_compressed():
 		_img_palmera.decompress()
 	_crear_puntos(o, info)
+	for t: Dictionary in trozos:
+		if str(t["id"]) == "selva":
+			_crear_puntos_selva(t["origen"], t["info"])
 	_crear_construcciones()
 	for i in 4:
 		var gv := preload("res://scripts/pixel/gaviota.gd").new()
@@ -218,6 +237,27 @@ func _crear_puntos(o: Vector2, info: Dictionary) -> void:
 	_punto("pesca", m.call(900, 965), "Pescar con la lanza", [["pescado_crudo", 1]], true, {"requiere": "lanza", "aviso_requiere": "Ves peces en el agua baja. Con una lanza podrías atraparlos."})
 	var sal := _punto("sendero", m.call(2470, 140), "Subir a los acantilados", [], false, {"solo_mirar": true})
 	sal.set("al_usar", func(_p: Node) -> void: cambiar_zona("acantilados", "playa"))
+
+
+## Selva del norte: el sendero que sube desde la playa, un claro y lianas por todas partes.
+func _crear_puntos_selva(o: Vector2, info: Dictionary) -> void:
+	var k := float(info["escala"])
+	var pts: Dictionary = info["puntos"]
+	var m := func(id: String) -> Vector2:
+		var p: Array = pts[id]
+		return o + Vector2(float(p[0]), float(p[1])) * k
+	var sin_filo := "Las lianas son duras como cuero. Necesitas algo con filo."
+	for id: String in ["lianas_selva_a", "lianas_selva_b", "lianas_claro"]:
+		_punto(id, m.call(id), "Cortar lianas", [["liana", 3]], true, {"requiere": "cortante", "aviso_requiere": sin_filo, "objetivo": "lianas"})
+	_punto("ramas_selva", m.call("ramas_selva"), "Recoger ramas", [["rama", 3]], true)
+	_punto("hojas_selva", m.call("hojas_selva"), "Arrancar hojas", [["hojas", 3]], true)
+	_punto("hojas_claro", m.call("hojas_claro"), "Arrancar hojas", [["hojas", 3]], true)
+	_punto("fibra_selva", m.call("fibra_selva"), "Arrancar fibra", [["fibra", 3]], true)
+	_punto("platanos_selva", m.call("platanos_selva"), "Recoger plátanos", [["platano", 2]], true)
+	_punto("cocos_selva", m.call("cocos_selva"), "Recoger cocos", [["coco", 2]], true)
+	var seguir := _punto("seguir_sendero", m.call("seguir_sendero"), "Seguir el sendero", [], false, {"solo_mirar": true})
+	seguir.set("al_usar", func(_p: Node) -> void:
+		Juego.avisar("El sendero se pierde hacia el interior de la isla. Inés anota en su cuaderno: «Volver con provisiones». (Parte 2)"))
 
 
 ## La bodega: la primera vez se rescatan tablas y provisiones; al fondo, con antorcha, el hacha del carpintero.
@@ -354,7 +394,7 @@ func en_cubierta(p: Vector2) -> bool:
 
 
 func puede_pisar(p: Vector2, nivel: int = 0) -> bool:
-	if p.x < 0.0 or p.y < 0.0 or p.x >= mapa.x or p.y >= mapa.y:
+	if not limites.has_point(p):
 		return false
 	var c := _cub(p)
 	if c.g > 0.5:
@@ -398,6 +438,11 @@ func _process(delta: float) -> void:
 		return
 	if Engine.get_process_frames() % 20 == 0:
 		_actualizar_carga()
+		var t := _trozo_en(jugador.position)
+		if not t.is_empty() and str(t["id"]) != _trozo_actual:
+			_trozo_actual = str(t["id"])
+			Juego.zona_nombre = str((t["info"] as Dictionary).get("nombre", nombre_zona))
+			Juego.avisar(Juego.zona_nombre + ".")
 	var inund := inundacion()
 	for t: Dictionary in trozos:
 		if bool(t["cargado"]):

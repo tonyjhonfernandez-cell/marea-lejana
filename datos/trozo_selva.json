@@ -1,0 +1,50 @@
+{
+ "tam": [
+  3478,
+  1026
+ ],
+ "escala": 1.35,
+ "puntos": {
+  "lianas_selva_a": [
+   1150,
+   560
+  ],
+  "lianas_selva_b": [
+   1462,
+   300
+  ],
+  "ramas_selva": [
+   1200,
+   700
+  ],
+  "hojas_selva": [
+   1447,
+   501
+  ],
+  "fibra_selva": [
+   560,
+   360
+  ],
+  "platanos_selva": [
+   934,
+   304
+  ],
+  "lianas_claro": [
+   491,
+   313
+  ],
+  "seguir_sendero": [
+   1360,
+   30
+  ],
+  "cocos_selva": [
+   1362,
+   690
+  ],
+  "hojas_claro": [
+   860,
+   250
+  ]
+ },
+ "nombre": "Selva del norte"
+}

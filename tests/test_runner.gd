@@ -282,6 +282,35 @@ func test_zona_playa() -> bool:
 				if bool(escena.call("puede_pisar", o.position + Vector2(r, 0).rotated(TAU * ang / 16.0), nivel)):
 					alcanzable = true
 		check(alcanzable, "playa: se llega a %s" % str(o.get("id_mapa") if o.get("id_mapa") != null else o.name))
+	# Mundo abierto: desde la arena se llega caminando hasta el final del sendero de la selva (sin cortes)
+	var lim: Rect2 = escena.get("limites")
+	check(lim.position.y < -900.0, "playa: la selva del norte está encima de la playa")
+	var paso := 12.0
+	var cols := int(lim.size.x / paso)
+	var filas := int(lim.size.y / paso)
+	var celda := func(q: Vector2) -> Vector2i: return Vector2i(int((q.x - lim.position.x) / paso), int((q.y - lim.position.y) / paso))
+	var visto := {}
+	var cola: Array[Vector2i] = [celda.call(inicio)]
+	visto[cola[0]] = true
+	while not cola.is_empty():
+		var c: Vector2i = cola.pop_back()
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n := c + d
+			if n.x < 0 or n.y < 0 or n.x >= cols or n.y >= filas or visto.has(n):
+				continue
+			if bool(escena.call("puede_pisar", lim.position + (Vector2(n) + Vector2(0.5, 0.5)) * paso)):
+				visto[n] = true
+				cola.append(n)
+	var meta_selva := Vector2.ZERO
+	for n: Node in root.get_tree().get_nodes_in_group("interactuable"):
+		if str(n.get("id_mapa")) == "seguir_sendero":
+			meta_selva = (n as Node2D).position
+	var llega := false
+	for dx in range(-4, 5):
+		for dy in range(-4, 5):
+			if visto.has(celda.call(meta_selva) + Vector2i(dx, dy)):
+				llega = true
+	check(llega, "playa: se camina de la playa hasta el final del sendero de la selva")
 	# La fogata se construye en arena seca y cumple su objetivo
 	var jugador: Node2D = escena.get("jugador")
 	jugador.position = Vector2(1080, 810)
