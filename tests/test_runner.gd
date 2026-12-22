@@ -256,16 +256,20 @@ func test_zona_playa() -> bool:
 	await process_frame
 	var inicio: Vector2 = escena.get("INICIO")
 	check(bool(escena.call("puede_pisar", inicio)), "playa: se pisa el inicio")
-	check(not bool(escena.call("puede_pisar", Vector2(1500, 1120))), "playa: no se camina mar adentro")
-	check(not bool(escena.call("puede_pisar", Vector2(800, 120))), "playa: la selva cerrada no se atraviesa")
-	check(not bool(escena.call("puede_pisar", Vector2(2000, 720))), "playa: no se atraviesa el casco")
-	check(not bool(escena.call("puede_pisar", Vector2(2000, 520), 0)) or true, "detrás del casco hay arena")
-	check(bool(escena.call("puede_pisar", Vector2(1800, 520), 1)), "playa: la cubierta se pisa estando arriba")
-	check(bool(escena.call("puede_pisar", Vector2(1720, 830), 0)) and bool(escena.call("puede_pisar", Vector2(1720, 830), 1)), "playa: el palo caído sirve de rampa")
-	check(bool(escena.call("puede_pisar", Vector2(2880, 360))), "playa: el sendero a los acantilados se pisa")
-	# Escala real: el casco mide más de 25 m (Inés ~92 px = 1,65 m)
-	var barco: Sprite2D = escena.get("barco")
-	check(barco.texture.get_width() > 1450, "playa: el barco tiene tamaño real (%d px)" % barco.texture.get_width())
+	check(not bool(escena.call("puede_pisar", Vector2(3300, 1450))), "playa: no se camina mar adentro")
+	check(not bool(escena.call("puede_pisar", Vector2(300, 60))), "playa: la selva cerrada no se atraviesa")
+	check(not bool(escena.call("puede_pisar", Vector2(2430, 945))), "playa: no se atraviesa el casco")
+	check(bool(escena.call("puede_pisar", Vector2(2295, 756), 1)), "playa: la cubierta se pisa estando arriba")
+	check(not bool(escena.call("puede_pisar", Vector2(2295, 756), 0)), "playa: desde la arena no se entra a la cubierta sin la rampa")
+	check(bool(escena.call("puede_pisar", Vector2(1940, 979), 0)) and bool(escena.call("puede_pisar", Vector2(1940, 979), 1)), "playa: el palo caído sirve de rampa")
+	check(bool(escena.call("puede_pisar", Vector2(3307, 243))), "playa: el sendero a los acantilados se pisa")
+	var tiras: Array = escena.get("tiras_barco")
+	var x0 := 1e9
+	var x1 := -1e9
+	for t: Sprite2D in tiras:
+		x0 = minf(x0, t.position.x)
+		x1 = maxf(x1, t.position.x + t.texture.get_width())
+	check(tiras.size() >= 6 and x1 - x0 > 1400.0, "playa: el barco es grande (%d px) y va en tiras ordenadas" % int(x1 - x0))
 	# Cada objeto se alcanza desde su nivel (arena o cubierta)
 	for n: Node in root.get_tree().get_nodes_in_group("interactuable"):
 		var o := n as Node2D
@@ -280,7 +284,7 @@ func test_zona_playa() -> bool:
 		check(alcanzable, "playa: se llega a %s" % str(o.get("id_mapa") if o.get("id_mapa") != null else o.name))
 	# La fogata se construye en arena seca y cumple su objetivo
 	var jugador: Node2D = escena.get("jugador")
-	jugador.position = Vector2(700, 600)
+	jugador.position = Vector2(1080, 810)
 	J.call("agregar", "rama", 4)
 	J.call("agregar", "piedra", 3)
 	escena.call("_fabricar", "fogata")

@@ -1,0 +1,136 @@
+{
+ "tam": [
+  3478,
+  1490
+ ],
+ "escala": 1.35,
+ "barco": {
+  "tiras": [
+   {
+    "archivo": "barco_00",
+    "pos": [
+     1491,
+     243
+    ],
+    "orden_y": 390
+   },
+   {
+    "archivo": "barco_01",
+    "pos": [
+     1639,
+     438
+    ],
+    "orden_y": 706
+   },
+   {
+    "archivo": "barco_02",
+    "pos": [
+     1787,
+     444
+    ],
+    "orden_y": 949
+   },
+   {
+    "archivo": "barco_03",
+    "pos": [
+     1935,
+     324
+    ],
+    "orden_y": 1064
+   },
+   {
+    "archivo": "barco_04",
+    "pos": [
+     2083,
+     530
+    ],
+    "orden_y": 1126
+   },
+   {
+    "archivo": "barco_05",
+    "pos": [
+     2231,
+     499
+    ],
+    "orden_y": 1165
+   },
+   {
+    "archivo": "barco_06",
+    "pos": [
+     2379,
+     469
+    ],
+    "orden_y": 1187
+   },
+   {
+    "archivo": "barco_07",
+    "pos": [
+     2527,
+     163
+    ],
+    "orden_y": 1208
+   },
+   {
+    "archivo": "barco_08",
+    "pos": [
+     2675,
+     0
+    ],
+    "orden_y": 1228
+   },
+   {
+    "archivo": "barco_09",
+    "pos": [
+     2823,
+     94
+    ],
+    "orden_y": 1247
+   },
+   {
+    "archivo": "barco_10",
+    "pos": [
+     2971,
+     840
+    ],
+    "orden_y": 1126
+   },
+   {
+    "archivo": "barco_11",
+    "pos": [
+     3119,
+     881
+    ],
+    "orden_y": 1064
+   }
+  ]
+ },
+ "palmera": {
+  "pos": [
+   519,
+   290
+  ],
+  "orden_y": 681
+ },
+ "parches": {
+  "caja_barco": [
+   1600,
+   810
+  ],
+  "baul": [
+   1505,
+   929
+  ],
+  "caja_grande": [
+   875,
+   1019
+  ],
+  "barriles": [
+   645,
+   668
+  ],
+  "barril_norte": [
+   2194,
+   348
+  ]
+ }
+}
