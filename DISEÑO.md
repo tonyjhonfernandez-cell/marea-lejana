@@ -15,6 +15,16 @@
 - Web sin hilos (thread support apagado) para funcionar en GitHub Pages.
 - Antes de cada commit: importar, ejecutar las pruebas y una corrida corta sin errores.
 
+## Zona jugable con arte final: Acantilados de Tacana
+- Fondo pintado (`arte/zonas/acantilados/fondo.png`, 1344x664) sacado de la imagen de referencia de Tony,
+  sin la interfaz ni los personajes. La franja superior se recortó.
+- `mascara_agua.png`: rojo = mar abierto, verde = pozas, azul = profundidad de la zona que cubre la marea.
+  El shader `shaders/agua.gdshader` ondula el agua y pinta la marea que sube desde el mar.
+- Parches `parche_*.png` tapan la madera y la cuerda cuando se recogen.
+- Sprites pixel art en `arte/personajes/` (Inés en partes para caminar, Brea, cangrejo, gaviota) y la interfaz en `arte/ui/`.
+- Código: `scripts/pixel/` (zona, jugadora, Brea, cangrejos, gaviotas, puntos de interés).
+- El menú "Nueva partida" empieza aquí. La playa antigua (`escenas/juego.tscn`) sigue con arte provisional.
+
 ## Sistemas del prototipo (hecho)
 | Sistema | Archivo | Estado |
 | --- | --- | --- |
@@ -30,7 +40,7 @@
 | Controles táctiles multitáctiles | `scripts/tactil.gd` | Hecho |
 | Arte provisional por código | `scripts/dibujo.gd` | Hecho |
 | Menú | `scripts/menu.gd` | Hecho |
-| Pruebas automáticas (28) | `tests/test_runner.gd` | Hecho |
+| Pruebas automáticas (35, incluida la zona de acantilados) | `tests/test_runner.gd` | Hecho |
 
 Valores clave: día de 12 min reales (8 de día, 4 de noche); la marea completa un ciclo cada 6 min y empieza alta;
 la sed baja de 45 a 0 en unos 5 min sin beber.

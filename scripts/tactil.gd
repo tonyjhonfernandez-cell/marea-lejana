@@ -1,11 +1,12 @@
 extends Control
-## Control táctil: un joystick (modo "joystick") o un botón grande (modo "boton").
-## Usa eventos multitáctiles para que se pueda mover y pulsar a la vez.
+## Control táctil: cruceta/joystick (modo "joystick") o botón (modo "boton").
+## Usa eventos multitáctiles para poder moverse y pulsar a la vez. En PC los botones también aceptan clic.
 
 signal pulsado
 
 var modo := "boton"
 var texto := ""
+var imagen: Texture2D
 var _dedo := -1
 var _vector := Vector2.ZERO
 var _apretado := false
@@ -29,29 +30,50 @@ func _input(event: InputEvent) -> void:
 				_actualizar(toque.position)
 			get_viewport().set_input_as_handled()
 		elif not toque.pressed and toque.index == _dedo:
-			_dedo = -1
-			_apretado = false
-			_vector = Vector2.ZERO
-			if modo == "joystick":
-				Juego.vector_tactil = Vector2.ZERO
+			_soltar()
 		queue_redraw()
 	elif event is InputEventScreenDrag:
 		var arrastre := event as InputEventScreenDrag
 		if arrastre.index == _dedo and modo == "joystick":
 			_actualizar(arrastre.position)
 			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and not DisplayServer.is_touchscreen_available():
+		var clic := event as InputEventMouseButton
+		if clic.button_index == MOUSE_BUTTON_LEFT and modo == "boton":
+			if clic.pressed and get_global_rect().has_point(clic.position) and not get_tree().paused:
+				_apretado = true
+				pulsado.emit()
+				get_viewport().set_input_as_handled()
+			elif not clic.pressed:
+				_apretado = false
+			queue_redraw()
+
+
+func _soltar() -> void:
+	_dedo = -1
+	_apretado = false
+	_vector = Vector2.ZERO
+	if modo == "joystick":
+		Juego.vector_tactil = Vector2.ZERO
 
 
 func _actualizar(pos_global: Vector2) -> void:
 	var centro := get_global_rect().get_center()
 	var radio := size.x * 0.4
-	_vector = ((pos_global - centro) / radio).limit_length(1.0)
+	var v := (pos_global - centro) / radio
+	_vector = v.limit_length(1.0) if v.length() > 0.2 else Vector2.ZERO
 	Juego.vector_tactil = _vector
 	queue_redraw()
 
 
 func _draw() -> void:
 	var centro := size / 2.0
+	if imagen != null:
+		var brillo := Color(1.15, 1.15, 1.15) if _apretado else Color.WHITE
+		draw_texture_rect(imagen, Rect2(Vector2.ZERO, size), false, brillo)
+		if modo == "joystick" and _vector != Vector2.ZERO:
+			draw_circle(centro + _vector * size.x * 0.33, size.x * 0.09, Color(1, 1, 1, 0.35))
+		return
 	if modo == "joystick":
 		draw_circle(centro, size.x * 0.45, Color(1, 1, 1, 0.18))
 		draw_arc(centro, size.x * 0.45, 0, TAU, 48, Color(1, 1, 1, 0.5), 3.0)

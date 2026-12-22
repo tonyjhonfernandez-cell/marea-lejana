@@ -27,7 +27,7 @@ func _ready() -> void:
 	titulo.add_theme_constant_override("outline_size", 14)
 	caja.add_child(titulo)
 	var sub := Label.new()
-	sub.text = "Prototipo · La playa del naufragio"
+	sub.text = "Prototipo · Acantilados de Tacana"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_font_size_override("font_size", 28)
 	sub.add_theme_color_override("font_color", Color("e8f4f6"))
@@ -55,12 +55,12 @@ func _boton(texto: String, padre: Control) -> Button:
 
 func _nueva() -> void:
 	Juego.nueva_partida()
-	get_tree().change_scene_to_file("res://escenas/juego.tscn")
+	get_tree().change_scene_to_file("res://escenas/acantilados.tscn")
 
 
 func _cargar() -> void:
 	if Juego.cargar():
-		get_tree().change_scene_to_file("res://escenas/juego.tscn")
+		get_tree().change_scene_to_file("res://escenas/acantilados.tscn")
 
 
 func _process(delta: float) -> void:

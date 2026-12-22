@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/pixel/zona_acantilados.gd" id="1_zona"]
+
+[node name="Acantilados" type="Node2D"]
+script = ExtResource("1_zona")

@@ -22,6 +22,7 @@ var flags: Dictionary = {}
 var pos_jugador: Vector2 = POS_INICIO
 var vector_tactil: Vector2 = Vector2.ZERO  ## Lo escribe el joystick táctil
 var mostrar_intro := true
+var zona_nombre := "Playa del naufragio"
 
 var _tema: Theme
 
@@ -63,6 +64,20 @@ func _aplicar_tema() -> void:
 	_tema = Theme.new()
 	_tema.default_font = fuente
 	_tema.default_font_size = 26
+	for estado: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var s := StyleBoxFlat.new()
+		s.bg_color = {"normal": Color(0.12, 0.19, 0.25, 0.95), "hover": Color(0.17, 0.27, 0.35, 0.97), "pressed": Color(0.22, 0.36, 0.45), "disabled": Color(0.10, 0.13, 0.16, 0.85), "focus": Color(0, 0, 0, 0)}[estado]
+		s.border_color = Color(0.85, 0.72, 0.48) if estado == "focus" else Color(0.42, 0.53, 0.60)
+		s.set_border_width_all(2)
+		s.set_corner_radius_all(8)
+		s.content_margin_left = 14
+		s.content_margin_right = 14
+		s.draw_center = estado != "focus"
+		_tema.set_stylebox(estado, "Button", s)
+	_tema.set_color("font_color", "Button", Color(0.95, 0.96, 0.97))
+	_tema.set_font_size("font_size", "Button", 26)
+	_tema.set_font_size("font_size", "Label", 26)
+	_tema.set_color("font_disabled_color", "Button", Color(0.55, 0.6, 0.65))
 	get_tree().root.theme = _tema
 
 

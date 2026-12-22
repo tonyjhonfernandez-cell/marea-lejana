@@ -12,9 +12,9 @@ func _initialize() -> void:
 	await process_frame
 	J = root.get_node("Juego")
 	D = root.get_node("Datos")
-	for t: String in ["test_recetas_alcanzables", "test_fabricar_atomico", "test_marea", "test_indicadores", "test_comer", "test_guardado", "test_reloj"]:
+	for t: String in ["test_recetas_alcanzables", "test_fabricar_atomico", "test_marea", "test_indicadores", "test_comer", "test_guardado", "test_reloj", "test_zona_acantilados"]:
 		J.call("nueva_partida")
-		if call(t) != true:
+		if await call(t) != true:
 			failed += 1
 			push_error("FAIL %s: no terminó (¿error en tiempo de ejecución?)" % t)
 	print("Results: %d passed, %d failed" % [passed, failed])
@@ -126,4 +126,25 @@ func test_reloj() -> bool:
 	check(bool(J.call("es_noche")), "a las 18:00 es de noche")
 	J.set("tiempo", 720.0)
 	check(int(J.call("dia_actual")) == 2, "día 2")
+	return true
+
+
+## La zona de los acantilados: dónde se puede pisar y cómo la cubre la marea.
+func test_zona_acantilados() -> bool:
+	var escena: Node = (load("res://escenas/acantilados.tscn") as PackedScene).instantiate()
+	J.set("mostrar_intro", false)
+	root.add_child(escena)
+	await process_frame
+	var inicio: Vector2 = escena.get("INICIO")
+	check(bool(escena.call("puede_pisar", inicio)), "se puede pisar el inicio")
+	check(not bool(escena.call("puede_pisar", Vector2(1300, 120))), "no se camina sobre el mar abierto")
+	check(not bool(escena.call("puede_pisar", Vector2(60, 300))), "no se atraviesa el acantilado")
+	check(not bool(escena.call("puede_pisar", Vector2(812, 326))), "no se atraviesa el barril")
+	J.set("tiempo", 180.0)  # marea baja
+	check(bool(escena.call("puede_pisar", Vector2(1150, 340))), "con marea baja se llega a la plataforma de la derecha")
+	J.set("tiempo", 360.0)  # marea alta
+	check(not bool(escena.call("puede_pisar", Vector2(1150, 340))), "con marea alta la plataforma queda bajo el agua")
+	check(bool(escena.call("puede_pisar", inicio)), "la marea alta no llega a la cueva")
+	escena.queue_free()
+	await process_frame
 	return true

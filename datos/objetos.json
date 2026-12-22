@@ -3,7 +3,11 @@
     "nombre": "Coco",
     "desc": "Agua y pulpa. Hace falta algo afilado para abrirlo.",
     "color": "#8a5a2b",
-    "comer": {"hambre": 12, "sed": 22, "animo": 2},
+    "comer": {
+      "hambre": 12,
+      "sed": 22,
+      "animo": 2
+    },
     "requiere": "cuchillo_piedra",
     "deja": "cascara_coco"
   },
@@ -17,34 +21,104 @@
     "nombre": "Agua hervida",
     "desc": "Agua segura para beber.",
     "color": "#7fc8e8",
-    "comer": {"sed": 40, "animo": 2},
+    "comer": {
+      "sed": 40,
+      "animo": 2
+    },
     "deja": "cascara_coco"
   },
-  "rama": {"nombre": "Rama", "desc": "Madera seca para el fuego y las construcciones.", "color": "#9b7046"},
-  "piedra": {"nombre": "Piedra", "desc": "Piedra de playa, dura y con filo si se golpea bien.", "color": "#8d8f93"},
-  "fibra": {"nombre": "Fibra de palma", "desc": "Se trenza para hacer cuerda.", "color": "#c9b26b"},
-  "hojas": {"nombre": "Hojas de palma", "desc": "Grandes y anchas: buen techo.", "color": "#4f9a45"},
-  "tabla": {"nombre": "Tabla del barco", "desc": "Madera del Santa Rosalía.", "color": "#7a5a3c"},
+  "rama": {
+    "nombre": "Rama",
+    "desc": "Madera seca para el fuego y las construcciones.",
+    "color": "#9b7046"
+  },
+  "piedra": {
+    "nombre": "Piedra",
+    "desc": "Piedra de playa, dura y con filo si se golpea bien.",
+    "color": "#8d8f93"
+  },
+  "fibra": {
+    "nombre": "Fibra de palma",
+    "desc": "Se trenza para hacer cuerda.",
+    "color": "#c9b26b"
+  },
+  "hojas": {
+    "nombre": "Hojas de palma",
+    "desc": "Grandes y anchas: buen techo.",
+    "color": "#4f9a45"
+  },
+  "tabla": {
+    "nombre": "Tabla del barco",
+    "desc": "Madera del Santa Rosalía.",
+    "color": "#7a5a3c"
+  },
   "galleta": {
     "nombre": "Galleta del barco",
     "desc": "Dura como piedra, pero alimenta.",
     "color": "#d8b878",
-    "comer": {"hambre": 22, "sed": -6, "animo": 3}
+    "comer": {
+      "hambre": 22,
+      "sed": -6,
+      "animo": 3
+    }
   },
   "cangrejo_crudo": {
     "nombre": "Cangrejo crudo",
     "desc": "Mejor cocinarlo en una fogata.",
     "color": "#d4643a",
-    "comer": {"hambre": 8, "salud": -12, "animo": -6},
+    "comer": {
+      "hambre": 8,
+      "salud": -12,
+      "animo": -6
+    },
     "cocinar": "cangrejo_asado"
   },
   "cangrejo_asado": {
     "nombre": "Cangrejo asado",
     "desc": "Caliente y sabroso.",
     "color": "#b8441f",
-    "comer": {"hambre": 30, "salud": 4, "animo": 8}
+    "comer": {
+      "hambre": 30,
+      "salud": 4,
+      "animo": 8
+    }
   },
-  "cuchillo_piedra": {"nombre": "Cuchillo de piedra", "desc": "Abre cocos y corta fibras.", "color": "#6f7378", "herramienta": true},
-  "cuerda": {"nombre": "Cuerda", "desc": "Fibra trenzada, resistente.", "color": "#b39a55"},
-  "antorcha": {"nombre": "Antorcha", "desc": "Llevarla en la mochila ilumina más de noche.", "color": "#e8a33a", "herramienta": true}
+  "cuchillo_piedra": {
+    "nombre": "Cuchillo de piedra",
+    "desc": "Abre cocos y corta fibras.",
+    "color": "#6f7378",
+    "herramienta": true
+  },
+  "cuerda": {
+    "nombre": "Cuerda",
+    "desc": "Fibra trenzada, resistente.",
+    "color": "#b39a55"
+  },
+  "antorcha": {
+    "nombre": "Antorcha",
+    "desc": "Llevarla en la mochila ilumina más de noche.",
+    "color": "#e8a33a",
+    "herramienta": true
+  },
+  "mariscos": {
+    "nombre": "Mariscos",
+    "desc": "Lapas y mejillones de las pozas. Crudos pueden enfermarte; mejor cocinarlos.",
+    "color": "#c8b49a",
+    "comer": {
+      "hambre": 6,
+      "salud": -8,
+      "animo": -3
+    },
+    "cocinar": "mariscos_asados"
+  },
+  "mariscos_asados": {
+    "nombre": "Mariscos asados",
+    "desc": "Sabor a mar y a fuego.",
+    "color": "#a8784a",
+    "comer": {
+      "hambre": 22,
+      "salud": 3,
+      "animo": 6
+    }
+  }
 }
