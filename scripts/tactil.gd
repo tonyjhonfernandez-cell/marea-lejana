@@ -1,5 +1,6 @@
 extends Control
-## Control táctil: cruceta/joystick (modo "joystick") o botón (modo "boton").
+## Control táctil: joystick (modo "joystick"), joystick flotante invisible (modo "flotante":
+## aparece donde se toca dentro de su zona y desaparece al soltar) o botón (modo "boton").
 ## Usa eventos multitáctiles para poder moverse y pulsar a la vez. En PC los botones también aceptan clic.
 
 signal pulsado
@@ -7,6 +8,9 @@ signal pulsado
 var modo := "boton"
 var texto := ""
 var imagen: Texture2D
+var excluir: Callable          ## Devuelve true si un toque en ese punto es para otra cosa (p. ej. el cartel)
+var radio_flotante := 150.0
+var _centro := Vector2.ZERO    ## Centro del joystick flotante (coordenadas globales)
 var _dedo := -1
 var _vector := Vector2.ZERO
 var _apretado := false
@@ -22,10 +26,15 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var toque := event as InputEventScreenTouch
 		if toque.pressed and _dedo == -1 and get_global_rect().has_point(toque.position):
+			if excluir.is_valid() and bool(excluir.call(toque.position)):
+				return
 			_dedo = toque.index
 			_apretado = true
 			if modo == "boton":
 				pulsado.emit()
+			elif modo == "flotante":
+				_centro = toque.position
+				_actualizar(toque.position)
 			else:
 				_actualizar(toque.position)
 			get_viewport().set_input_as_handled()
@@ -34,10 +43,10 @@ func _input(event: InputEvent) -> void:
 		queue_redraw()
 	elif event is InputEventScreenDrag:
 		var arrastre := event as InputEventScreenDrag
-		if arrastre.index == _dedo and modo == "joystick":
+		if arrastre.index == _dedo and modo != "boton":
 			_actualizar(arrastre.position)
 			get_viewport().set_input_as_handled()
-	elif event is InputEventMouseButton and not DisplayServer.is_touchscreen_available():
+	elif event is InputEventMouseButton and not DisplayServer.is_touchscreen_available() and modo == "boton":
 		var clic := event as InputEventMouseButton
 		if clic.button_index == MOUSE_BUTTON_LEFT and modo == "boton":
 			if clic.pressed and get_global_rect().has_point(clic.position) and not get_tree().paused:
@@ -53,20 +62,32 @@ func _soltar() -> void:
 	_dedo = -1
 	_apretado = false
 	_vector = Vector2.ZERO
-	if modo == "joystick":
+	if modo != "boton":
 		Juego.vector_tactil = Vector2.ZERO
+	queue_redraw()
 
 
 func _actualizar(pos_global: Vector2) -> void:
-	var centro := get_global_rect().get_center()
-	var radio := size.x * 0.4
+	var centro := _centro if modo == "flotante" else get_global_rect().get_center()
+	var radio := radio_flotante if modo == "flotante" else size.x * 0.4
 	var v := (pos_global - centro) / radio
+	if modo == "flotante" and v.length() > 1.0:
+		_centro = pos_global - v.normalized() * radio  # el joystick sigue al dedo si se aleja mucho
+		v = v.normalized()
 	_vector = v.limit_length(1.0) if v.length() > 0.2 else Vector2.ZERO
 	Juego.vector_tactil = _vector
 	queue_redraw()
 
 
 func _draw() -> void:
+	if modo == "flotante":
+		if _dedo == -1:
+			return  # invisible mientras no se toca
+		var c := _centro - get_global_rect().position
+		draw_circle(c, radio_flotante, Color(1, 1, 1, 0.10))
+		draw_arc(c, radio_flotante, 0, TAU, 64, Color(1, 1, 1, 0.35), 3.0)
+		draw_circle(c + _vector * radio_flotante, radio_flotante * 0.38, Color(1, 1, 1, 0.38))
+		return
 	var centro := size / 2.0
 	if imagen != null:
 		var brillo := Color(1.15, 1.15, 1.15) if _apretado else Color.WHITE

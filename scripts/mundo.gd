@@ -247,7 +247,7 @@ func _buscar_objetivo() -> void:
 	hud.call("mostrar_accion", "" if mejor == null else str(mejor.call("texto_accion")))
 
 
-func _accion() -> void:
+func _accion(_indice: int = 0) -> void:
 	if _objetivo != null and is_instance_valid(_objetivo) and not get_tree().paused:
 		_objetivo.call("interactuar", self)
 		hud.call("refrescar_recetas")

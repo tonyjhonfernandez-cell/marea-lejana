@@ -3,7 +3,7 @@ extends CanvasLayer
 ## indicadores con íconos, marco del reloj con día, hora, marea y zona, cartel de acciones junto al objeto,
 ## mochila, fabricación, diario, pausa y controles táctiles (cruceta, botón E y mochila).
 
-signal accion_pulsada
+signal accion_pulsada(indice: int)
 signal fabricar_pedido(receta_id: String)
 signal salir_al_menu
 
@@ -42,6 +42,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	tactil = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 	_raiz = Control.new()
+	_raiz.theme = Juego.tema()
 	_raiz.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_raiz)
@@ -217,7 +218,7 @@ func _crear_cartel_y_mensajes() -> void:
 	_cartel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cartel.visible = false
 	_raiz.add_child(_cartel)
-	_cartel_texto = _label("", 24, TEXTO, false)
+	_cartel_texto = _label("", 30 if tactil else 24, TEXTO, false)
 	_cartel_texto.add_theme_constant_override("line_spacing", 2)
 	_cartel.add_child(_cartel_texto)
 	_mensajes = VBoxContainer.new()
@@ -227,11 +228,14 @@ func _crear_cartel_y_mensajes() -> void:
 
 
 func _crear_controles() -> void:
-	# Botón E (acción) y mochila: siempre visibles, abajo a la derecha
+	# Botón E (acción) y mochila: siempre visibles, abajo a la derecha (más grandes en pantallas táctiles)
 	var e := preload("res://scripts/tactil.gd").new() as Control
 	e.set("imagen", load("res://arte/ui/boton_e.png"))
-	_anclar(e, Rect2(1, 1, 1, 1), Rect2(-386, -112, -324, -52))
-	e.connect("pulsado", func() -> void: accion_pulsada.emit())
+	if tactil:
+		_anclar(e, Rect2(1, 1, 1, 1), Rect2(-450, -160, -320, -30))
+	else:
+		_anclar(e, Rect2(1, 1, 1, 1), Rect2(-386, -112, -324, -52))
+	e.connect("pulsado", func() -> void: accion_pulsada.emit(0))
 	_raiz.add_child(e)
 	var etiqueta := PanelContainer.new()
 	etiqueta.add_theme_stylebox_override("panel", estilo_panel(Color(0.08, 0.12, 0.16, 0.9), 6, 2))
@@ -243,20 +247,23 @@ func _crear_controles() -> void:
 	_raiz.add_child(etiqueta)
 	var mochila := preload("res://scripts/tactil.gd").new() as Control
 	mochila.set("imagen", load("res://arte/ui/mochila.png"))
-	_anclar(mochila, Rect2(1, 1, 1, 1), Rect2(-118, -122, -26, -30))
+	if tactil:
+		_anclar(mochila, Rect2(1, 1, 1, 1), Rect2(-130, -140, -20, -30))
+	else:
+		_anclar(mochila, Rect2(1, 1, 1, 1), Rect2(-118, -122, -26, -30))
 	mochila.connect("pulsado", func() -> void: alternar_panel("inventario"))
 	_raiz.add_child(mochila)
-	# Cruceta táctil (solo en pantallas táctiles)
+	# Joystick flotante invisible: se toca en cualquier parte de la mitad izquierda (solo táctil)
 	_controles = Control.new()
 	_controles.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_controles.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_controles.visible = tactil
 	_raiz.add_child(_controles)
-	var cruceta := preload("res://scripts/tactil.gd").new() as Control
-	cruceta.set("modo", "joystick")
-	cruceta.set("imagen", load("res://arte/ui/cruceta.png"))
-	_anclar(cruceta, Rect2(0, 1, 0, 1), Rect2(40, -250, 236, -54))
-	_controles.add_child(cruceta)
+	var joystick := preload("res://scripts/tactil.gd").new() as Control
+	joystick.set("modo", "flotante")
+	joystick.set("excluir", func(p: Vector2) -> bool: return _cartel.visible and _cartel.get_global_rect().grow(16).has_point(p))
+	_anclar(joystick, Rect2(0, 0, 0.5, 1), Rect2(0, 120, 0, 0))
+	_controles.add_child(joystick)
 
 
 func _crear_panel(nombre: String, titulo: String) -> VBoxContainer:
@@ -366,6 +373,28 @@ func _process(_delta: float) -> void:
 	_iconos_banner.queue_redraw()
 
 
+var _lineas_cartel := 0
+
+
+## Tocar (o hacer clic) una vez sobre el cartel hace esa acción; con dos opciones, la línea tocada.
+func _input(event: InputEvent) -> void:
+	if not _cartel.visible or hay_panel_abierto():
+		return
+	var punto := Vector2.INF
+	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		punto = (event as InputEventScreenTouch).position
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and not DisplayServer.is_touchscreen_available():
+		punto = (event as InputEventMouseButton).position
+	if punto == Vector2.INF:
+		return
+	var r := _cartel.get_global_rect().grow(16)
+	if r.has_point(punto):
+		var alto := r.size.y / maxf(1.0, float(_lineas_cartel))
+		var indice := clampi(int((punto.y - r.position.y) / alto), 0, maxi(0, _lineas_cartel - 1))
+		accion_pulsada.emit(indice)
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	for que: String in ["inventario", "fabricar", "diario", "pausa"]:
 		if event.is_action_pressed(que):
@@ -380,6 +409,7 @@ func mostrar_acciones(lineas: Array[String], pos: Vector2) -> void:
 	if not _cartel.visible:
 		return
 	var prefijo := "• " if tactil else "[E] "
+	_lineas_cartel = lineas.size()
 	var partes: Array[String] = []
 	for l: String in lineas:
 		partes.append(prefijo + l)

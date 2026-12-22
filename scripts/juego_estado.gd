@@ -27,6 +27,12 @@ var zona_nombre := "Playa del naufragio"
 var _tema: Theme
 
 
+## El tema (botones, fuente) también hay que ponérselo a cada interfaz que cuelga de una CanvasLayer,
+## porque una CanvasLayer corta la herencia del tema de la ventana.
+func tema() -> Theme:
+	return _tema
+
+
 func _ready() -> void:
 	_crear_acciones()
 	_aplicar_tema()
@@ -95,7 +101,7 @@ func nueva_partida() -> void:
 	flags = {}
 	pos_jugador = POS_INICIO
 	mostrar_intro = true
-	diario = ["Día 1. El Santa Rosalía ya no existe. Desperté en una playa que no figura en ningún mapa, con Brea a mi lado. Tengo sed. Primero, agua y fuego."]
+	diario = ["Día 1. El Santa Rosalía ya no existe. Desperté al pie de unos acantilados, en una isla que no figura en ningún mapa, con Brea a mi lado. Tengo sed. Primero, agua y comida."]
 	inventario_cambiado.emit()
 
 

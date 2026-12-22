@@ -35,6 +35,8 @@ var _t := 0.0
 var _demo := OS.get_cmdline_user_args().has("--demo")
 var _demo_ruta: Array[Vector2] = [Vector2(600, 300), Vector2(745, 318), Vector2(770, 345), Vector2(860, 360), Vector2(820, 420), Vector2(560, 470), Vector2(440, 520), Vector2(420, 585), Vector2(300, 360)]
 var _demo_espera := 0.0
+# Modo prueba en la web (abrir con ?prueba): publica el estado para las pruebas automáticas
+var _prueba_web := OS.has_feature("web") and str(JavaScriptBridge.eval("location.search")).contains("prueba")
 
 
 func _ready() -> void:
@@ -61,6 +63,13 @@ func _ready() -> void:
 	hud.connect("fabricar_pedido", _fabricar)
 	hud.connect("salir_al_menu", _salir_al_menu)
 	get_viewport().size_changed.connect(_ajustar_escala)
+	if _prueba_web:
+		var reloj := Timer.new()
+		reloj.wait_time = 0.2
+		reloj.autostart = true
+		reloj.process_mode = Node.PROCESS_MODE_ALWAYS  # sigue informando con la mochila abierta (pausa)
+		reloj.timeout.connect(_publicar_estado_prueba)
+		add_child(reloj)
 	_ajustar_escala()
 	if OS.get_cmdline_user_args().has("--ver-capas"):
 		_mostrar_capas()
@@ -337,10 +346,33 @@ func _buscar_objetivos() -> void:
 	hud.call("mostrar_acciones", lineas, pos_pantalla)
 
 
-func _accion() -> void:
+func _publicar_estado_prueba() -> void:
+	var pj := get_viewport().get_canvas_transform() * jugador.global_position
+	var cartel: Control = hud.get("_cartel")
+	var r := cartel.get_global_rect() if cartel.visible else Rect2()
+	var estado := {
+		"vista": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y],
+		"jugador": [pj.x, pj.y], "vector": [Juego.vector_tactil.x, Juego.vector_tactil.y],
+		"cartel": [r.position.x, r.position.y, r.size.x, r.size.y],
+		"acciones": _cercanos.map(func(o: Node) -> String: return str(o.call("texto_accion"))),
+		"inventario": Juego.inventario,
+		"hambre": Juego.ind("hambre"),
+		"pausa": get_tree().paused,
+		"panel_abierto": bool(hud.call("hay_panel_abierto")),
+	}
+	var slots: Array = hud.get("_slots")
+	if not slots.is_empty():
+		var r0 := (slots[0] as Control).get_global_rect()
+		estado["casilla0"] = [r0.position.x, r0.position.y, r0.size.x, r0.size.y]
+		var rc := (hud.get("_boton_usar") as Control).get_global_rect()
+		estado["comer"] = [rc.position.x, rc.position.y, rc.size.x, rc.size.y]
+	JavaScriptBridge.eval("window.__marea = %s;" % JSON.stringify(estado))
+
+
+func _accion(indice: int = 0) -> void:
 	if get_tree().paused or _cercanos.is_empty():
 		return
-	var o := _cercanos[0]
+	var o := _cercanos[clampi(indice, 0, _cercanos.size() - 1)]
 	if is_instance_valid(o):
 		if str(o.get("id_mapa")) not in ["cueva", "poza"]:
 			jugador.call("accion")  # se agacha a recoger

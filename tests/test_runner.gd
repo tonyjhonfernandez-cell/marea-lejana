@@ -158,6 +158,10 @@ func test_zona_acantilados() -> bool:
 	for hijo: Node in (escena.get("escala") as Node2D).get_children():
 		if hijo is Sprite2D and str(hijo.name) != "" and hijo != escena.get("fondo"):
 			check((hijo as Sprite2D).z_index >= 30, "ningún dibujo suelto encima de los personajes salvo la vista de control")
+	# La interfaz recibe el tema (si no, los botones salen con letra diminuta en el celular)
+	var hud: CanvasLayer = escena.get("hud")
+	var raiz_hud := hud.get_child(0) as Control
+	check(raiz_hud.theme != null and raiz_hud.theme.get_font_size("font_size", "Button") >= 24, "los botones de la interfaz usan el tema con letra grande")
 	# Todos los objetos se pueden alcanzar desde suelo pisable
 	for n: Node in root.get_tree().get_nodes_in_group("interactuable"):
 		var o := n as Node2D

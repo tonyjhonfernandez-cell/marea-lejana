@@ -15,9 +15,9 @@ Este repositorio contiene el **prototipo de la Playa del naufragio**.
 
 | Acción | PC | Celular |
 | --- | --- | --- |
-| Moverse | WASD o flechas | Joystick izquierdo |
-| Correr | Shift | Empujar el joystick hasta el borde |
-| Recoger / usar | E o Espacio | Botón **Acción** |
+| Moverse | WASD o flechas | Tocar y arrastrar en cualquier parte de la mitad izquierda (joystick invisible) |
+| Correr | Shift | Arrastrar el dedo hasta el borde del círculo |
+| Recoger / usar | E o Espacio, o clic en el cartel | Tocar una vez el cartel con el nombre, o el botón **E** |
 | Mochila | I o Tab | Botón **Mochila** |
 | Fabricar | C | Botón **Fabricar** |
 | Diario | J | Botón **Diario** |
@@ -37,6 +37,11 @@ Este repositorio contiene el **prototipo de la Playa del naufragio**.
 2. En **Source** elige **GitHub Actions**.
 3. Ve a la pestaña **Actions**, abre "Exportar juego" y pulsa **Run workflow** (o sube cualquier cambio).
 4. Cuando termine (unos 5 minutos), el link aparece en Settings → Pages.
+
+## Pruebas en el navegador
+
+Abre la página con `?prueba` al final (por ejemplo `.../marea-lejana/?prueba`) y el juego publica su estado en
+`window.__marea` (posición de Inés, cartel, mochila) para las pruebas automáticas que simulan un celular.
 
 ## Cómo está hecho
 
