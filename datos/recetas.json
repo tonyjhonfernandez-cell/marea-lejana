@@ -1,7 +1,9 @@
 [
   {"id": "cuchillo_piedra", "nombre": "Cuchillo de piedra", "entradas": {"piedra": 2, "fibra": 1}, "salida": "cuchillo_piedra", "cantidad": 1},
-  {"id": "cuerda", "nombre": "Cuerda", "entradas": {"fibra": 3}, "salida": "cuerda", "cantidad": 1},
+  {"id": "cuerda", "nombre": "Cuerda (de fibra)", "entradas": {"fibra": 3}, "salida": "cuerda", "cantidad": 1},
+  {"id": "cuerda_liana", "nombre": "Cuerda (de liana)", "entradas": {"liana": 2}, "salida": "cuerda", "cantidad": 2},
   {"id": "antorcha", "nombre": "Antorcha", "entradas": {"rama": 1, "fibra": 1}, "salida": "antorcha", "cantidad": 1},
+  {"id": "lanza", "nombre": "Lanza de pesca", "entradas": {"rama": 2, "cuerda": 1, "piedra": 1}, "salida": "lanza", "cantidad": 1},
   {"id": "fogata", "nombre": "Fogata", "entradas": {"rama": 4, "piedra": 3}, "construye": "fogata"},
-  {"id": "refugio", "nombre": "Refugio de hojas", "entradas": {"rama": 5, "hojas": 6, "cuerda": 1}, "construye": "refugio"}
+  {"id": "refugio", "nombre": "Refugio de hojas", "entradas": {"rama": 6, "hojas": 6, "liana": 2}, "construye": "refugio"}
 ]

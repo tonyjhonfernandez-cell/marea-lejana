@@ -1,14 +1,14 @@
 {
   "coco": {
     "nombre": "Coco",
-    "desc": "Agua y pulpa. Hace falta algo afilado para abrirlo.",
+    "desc": "Agua y pulpa. Hace falta algo con filo (navaja, cuchillo o hacha) para abrirlo.",
     "color": "#8a5a2b",
     "comer": {
       "hambre": 12,
       "sed": 22,
       "animo": 2
     },
-    "requiere": "cuchillo_piedra",
+    "requiere": "cortante",
     "deja": "cascara_coco"
   },
   "cascara_coco": {
@@ -87,7 +87,8 @@
     "nombre": "Cuchillo de piedra",
     "desc": "Abre cocos y corta fibras.",
     "color": "#6f7378",
-    "herramienta": true
+    "herramienta": true,
+    "cortante": true
   },
   "cuerda": {
     "nombre": "Cuerda",
@@ -120,5 +121,107 @@
       "salud": 3,
       "animo": 6
     }
+  },
+  "agua_dulce": {
+    "nombre": "Agua dulce",
+    "desc": "Un barrilito de agua del barco, todavía potable.",
+    "color": "#62b7dc",
+    "comer": {
+      "sed": 45,
+      "animo": 3
+    }
+  },
+  "liana": {
+    "nombre": "Liana",
+    "desc": "Tallo largo y flexible de la selva. Amarra mejor que cualquier cuerda.",
+    "color": "#5d7d33"
+  },
+  "lona": {
+    "nombre": "Lona de vela",
+    "desc": "Un trozo de la vela del Santa Rosalía. Impermeable.",
+    "color": "#e6dcc2"
+  },
+  "clavos": {
+    "nombre": "Clavos",
+    "desc": "Clavos de hierro sacados de las tablas del casco.",
+    "color": "#8a8d91"
+  },
+  "cecina": {
+    "nombre": "Cecina",
+    "desc": "Carne salada de la despensa del barco. Da sed.",
+    "color": "#8b3a2a",
+    "comer": {
+      "hambre": 30,
+      "sed": -8,
+      "animo": 4
+    }
+  },
+  "pescado_crudo": {
+    "nombre": "Pescado crudo",
+    "desc": "Recién sacado del agua. Mejor asarlo.",
+    "color": "#8fb3c4",
+    "comer": {
+      "hambre": 8,
+      "salud": -8,
+      "animo": -3
+    },
+    "cocinar": "pescado_asado"
+  },
+  "pescado_asado": {
+    "nombre": "Pescado asado",
+    "desc": "Jugoso y caliente.",
+    "color": "#b07a42",
+    "comer": {
+      "hambre": 32,
+      "salud": 5,
+      "animo": 8
+    }
+  },
+  "platano": {
+    "nombre": "Plátanos",
+    "desc": "Un racimo pequeño de plátanos silvestres.",
+    "color": "#e6c341",
+    "comer": {
+      "hambre": 16,
+      "sed": 4,
+      "animo": 5
+    }
+  },
+  "navaja": {
+    "nombre": "Navaja del contramaestre",
+    "desc": "Hoja de acero con mango de madera. Corta lianas y abre cocos.",
+    "color": "#c4ccd2",
+    "herramienta": true,
+    "cortante": true
+  },
+  "hacha": {
+    "nombre": "Hacha de carpintero",
+    "desc": "La del carpintero del barco. Saca leña de los troncos caídos.",
+    "color": "#7d848a",
+    "herramienta": true,
+    "cortante": true
+  },
+  "lanza": {
+    "nombre": "Lanza",
+    "desc": "Para pescar en el agua poco profunda.",
+    "color": "#8a6038",
+    "herramienta": true
+  },
+  "brujula": {
+    "nombre": "Brújula de Inés",
+    "desc": "Regalo de su padre. La aguja tiembla cerca de los acantilados.",
+    "color": "#b8913c",
+    "historia": true
+  },
+  "cuaderno": {
+    "nombre": "Cuaderno de cartografía",
+    "desc": "Los mapas de Inés, húmedos pero legibles. Aquí dibujará la isla.",
+    "color": "#3f5a7a",
+    "historia": true
+  },
+  "yesca": {
+    "nombre": "Yesca y pedernal",
+    "desc": "Para encender fuego rápido.",
+    "color": "#c9b26b"
   }
 }

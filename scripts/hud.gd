@@ -36,6 +36,22 @@ var _fundido: ColorRect
 var _intro: Label
 var _controles: Control
 var _boton_mochila_txt: Label
+var _boton_e: Control
+var _boton_mochila: Control
+var _etiqueta_mochila: Control
+var _joystick: Control
+var _objetivo_panel: PanelContainer
+var _objetivo_txt: Label
+var _subtitulo: Label
+var _subtitulo_caja: PanelContainer
+var _tween_sub: Tween
+var _ajustes_caja: VBoxContainer
+var _iconos_slots: Array[TextureRect] = []
+var _nombres_slots: Array[Label] = []
+var _cant_slots: Array[Label] = []
+var _video: VideoStreamPlayer
+var _video_fin: Callable
+var _fin_texto: Label
 
 
 func _ready() -> void:
@@ -63,9 +79,16 @@ func _ready() -> void:
 	_intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_intro.modulate.a = 0.0
 	_raiz.add_child(_intro)
+	_crear_objetivo()
+	_crear_subtitulos()
 	Juego.mensaje.connect(mostrar_mensaje)
 	Juego.inventario_cambiado.connect(_refrescar_inventario)
+	Juego.objetivo_cambiado.connect(_refrescar_objetivo)
+	Juego.ajustes_cambiados.connect(_aplicar_ajustes)
+	get_viewport().size_changed.connect(_aplicar_ajustes)
 	_refrescar_inventario()
+	_refrescar_objetivo()
+	_aplicar_ajustes()
 
 
 # ---------------------------------------------------------------- Utilidades
@@ -237,6 +260,7 @@ func _crear_controles() -> void:
 		_anclar(e, Rect2(1, 1, 1, 1), Rect2(-386, -112, -324, -52))
 	e.connect("pulsado", func() -> void: accion_pulsada.emit(0))
 	_raiz.add_child(e)
+	_boton_e = e
 	var etiqueta := PanelContainer.new()
 	etiqueta.add_theme_stylebox_override("panel", estilo_panel(Color(0.08, 0.12, 0.16, 0.9), 6, 2))
 	_anclar(etiqueta, Rect2(1, 1, 1, 1), Rect2(-300, -104, -128, -58))
@@ -245,6 +269,7 @@ func _crear_controles() -> void:
 	_boton_mochila_txt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	etiqueta.add_child(_boton_mochila_txt)
 	_raiz.add_child(etiqueta)
+	_etiqueta_mochila = etiqueta
 	var mochila := preload("res://scripts/tactil.gd").new() as Control
 	mochila.set("imagen", load("res://arte/ui/mochila.png"))
 	if tactil:
@@ -253,6 +278,7 @@ func _crear_controles() -> void:
 		_anclar(mochila, Rect2(1, 1, 1, 1), Rect2(-118, -122, -26, -30))
 	mochila.connect("pulsado", func() -> void: alternar_panel("inventario"))
 	_raiz.add_child(mochila)
+	_boton_mochila = mochila
 	# Joystick flotante invisible: se toca en cualquier parte de la mitad izquierda (solo táctil)
 	_controles = Control.new()
 	_controles.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -264,6 +290,7 @@ func _crear_controles() -> void:
 	joystick.set("excluir", func(p: Vector2) -> bool: return _cartel.visible and _cartel.get_global_rect().grow(16).has_point(p))
 	_anclar(joystick, Rect2(0, 0, 0.5, 1), Rect2(0, 120, 0, 0))
 	_controles.add_child(joystick)
+	_joystick = joystick
 
 
 func _crear_panel(nombre: String, titulo: String) -> VBoxContainer:
@@ -274,7 +301,7 @@ func _crear_panel(nombre: String, titulo: String) -> VBoxContainer:
 	est.content_margin_top = 20
 	est.content_margin_bottom = 20
 	fondo.add_theme_stylebox_override("panel", est)
-	_anclar(fondo, Rect2(0.5, 0.5, 0.5, 0.5), Rect2(-460, -340, 460, 340))
+	_anclar(fondo, Rect2(0.5, 0.5, 0.5, 0.5), Rect2(-490, -350, 490, 350))
 	fondo.visible = false
 	_raiz.add_child(fondo)
 	var caja := VBoxContainer.new()
@@ -303,17 +330,39 @@ func _crear_paneles() -> void:
 	inv.add_child(rejilla)
 	for i in Juego.SLOTS:
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(130, 124)
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		b.add_theme_font_size_override("font_size", 19)
+		b.custom_minimum_size = Vector2(140, 148)
+		b.focus_mode = Control.FOCUS_NONE
 		var idx := i
 		b.pressed.connect(func() -> void: _seleccionar(idx))
+		var ico := TextureRect.new()
+		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ico.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ico.position = Vector2(38, 8)
+		ico.size = Vector2(64, 64)
+		b.add_child(ico)
+		var nom := _label("", 17, TEXTO, false)
+		nom.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nom.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		nom.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		nom.position = Vector2(4, 74)
+		nom.size = Vector2(132, 70)
+		nom.add_theme_constant_override("line_spacing", -2)
+		b.add_child(nom)
+		var cant := _label("", 20, DORADO)
+		cant.position = Vector2(92, 4)
+		cant.size = Vector2(44, 26)
+		cant.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		b.add_child(cant)
 		rejilla.add_child(b)
 		_slots.append(b)
-	_detalle = _label("Toca un objeto para ver qué es.", 24, TEXTO)
+		_iconos_slots.append(ico)
+		_nombres_slots.append(nom)
+		_cant_slots.append(cant)
+	_detalle = _label("Toca un objeto para ver qué es.", 23, TEXTO)
 	_detalle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detalle.custom_minimum_size = Vector2(840, 90)
+	_detalle.custom_minimum_size = Vector2(880, 96)
 	inv.add_child(_detalle)
 	_boton_usar = Button.new()
 	_boton_usar.text = "Comer / beber"
@@ -338,17 +387,35 @@ func _crear_paneles() -> void:
 	_texto_diario.custom_minimum_size = Vector2(810, 0)
 	scroll2.add_child(_texto_diario)
 	var pau := _crear_panel("pausa", "Pausa")
-	for par: Array in [["Continuar", "continuar"], ["Guardar partida", "guardar"], ["Salir al menú", "menu"]]:
+	for par: Array in [["Continuar", "continuar"], ["Ajustes", "ajustes"], ["Guardar partida", "guardar"], ["Salir al menú", "menu"]]:
 		var b2 := Button.new()
 		b2.text = par[0]
-		b2.custom_minimum_size = Vector2(420, 78)
+		b2.custom_minimum_size = Vector2(420, 72)
 		var que: String = par[1]
 		b2.pressed.connect(func() -> void: _opcion_pausa(que))
 		pau.add_child(b2)
-	var ayuda := _label("PC: WASD/flechas mover · Shift correr · E acción · I mochila · C fabricar · J diario · Esc pausa", 20, Color(0.82, 0.86, 0.9))
+	var ayuda := _label("La partida se guarda sola. PC: WASD/flechas mover · Shift correr · E acción · I mochila · C fabricar · J diario · Esc pausa", 20, Color(0.82, 0.86, 0.9))
 	ayuda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ayuda.custom_minimum_size = Vector2(840, 0)
 	pau.add_child(ayuda)
+	var aj := _crear_panel("ajustes", "Ajustes")
+	var scroll3 := ScrollContainer.new()
+	scroll3.custom_minimum_size = Vector2(860, 540)
+	aj.add_child(scroll3)
+	_ajustes_caja = VBoxContainer.new()
+	_ajustes_caja.add_theme_constant_override("separation", 10)
+	_ajustes_caja.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll3.add_child(_ajustes_caja)
+	var fin := _crear_panel("fin", "Fin de la Parte 1")
+	_fin_texto = _label("", 25, Color("f6ead0"))
+	_fin_texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_fin_texto.custom_minimum_size = Vector2(860, 420)
+	fin.add_child(_fin_texto)
+	var seguir := Button.new()
+	seguir.text = "Seguir explorando"
+	seguir.custom_minimum_size = Vector2(420, 76)
+	seguir.pressed.connect(cerrar_paneles)
+	fin.add_child(seguir)
 
 
 # ---------------------------------------------------------------- Actualización
@@ -473,12 +540,14 @@ func alternar_panel(nombre: String) -> void:
 		_texto_diario.text = "\n\n".join(partes)
 	elif nombre == "inventario":
 		_refrescar_inventario()
+	elif nombre == "ajustes":
+		_refrescar_ajustes()
 
 
 func cerrar_paneles() -> void:
 	for p: Control in _paneles.values():
 		p.visible = false
-	_controles.visible = tactil
+	_controles.visible = tactil and (_video == null or not _video.visible)
 	get_tree().paused = false
 
 
@@ -486,6 +555,8 @@ func _opcion_pausa(que: String) -> void:
 	match que:
 		"continuar":
 			cerrar_paneles()
+		"ajustes":
+			alternar_panel("ajustes")
 		"guardar":
 			cerrar_paneles()
 			Juego.avisar("Partida guardada." if Juego.guardar() else "No se pudo guardar.")
@@ -524,14 +595,15 @@ func _refrescar_inventario() -> void:
 		return
 	for i in Juego.SLOTS:
 		var s: Dictionary = Juego.inventario[i]
-		var b := _slots[i]
 		if s.is_empty():
-			b.text = ""
-			b.icon = null
+			_iconos_slots[i].texture = null
+			_nombres_slots[i].text = ""
+			_cant_slots[i].text = ""
 		else:
 			var id: String = s["id"]
-			b.icon = _icono(id)
-			b.text = "%s\nx%d" % [Datos.nombre(id).split(" ")[0], int(s["cant"])]
+			_iconos_slots[i].texture = _icono(id)
+			_nombres_slots[i].text = Datos.nombre(id)
+			_cant_slots[i].text = "x%d" % int(s["cant"])
 	_seleccionar(_slot_sel)
 
 
@@ -543,7 +615,22 @@ func _seleccionar(i: int) -> void:
 		return
 	var id: String = Juego.inventario[i]["id"]
 	var o := Datos.objeto(id)
-	_detalle.text = "%s (x%d): %s" % [Datos.nombre(id), int(Juego.inventario[i]["cant"]), str(o.get("desc", ""))]
+	var tipo := "Material"
+	if o.has("comer"):
+		tipo = "Comida y bebida"
+	elif bool(o.get("herramienta", false)):
+		tipo = "Herramienta"
+	elif bool(o.get("historia", false)):
+		tipo = "Recuerdo"
+	elif o.has("cocinar"):
+		tipo = "Para la fogata"
+	var efectos: Array[String] = []
+	if o.has("comer"):
+		var nombres := {"hambre": "Hambre", "sed": "Sed", "salud": "Salud", "energia": "Energía", "animo": "Ánimo"}
+		var ef: Dictionary = o["comer"]
+		for k: String in ef:
+			efectos.append("%s %s%d" % [nombres.get(k, k), "+" if float(ef[k]) >= 0 else "", int(ef[k])])
+	_detalle.text = "%s (x%d) · %s\n%s%s" % [Datos.nombre(id), int(Juego.inventario[i]["cant"]), tipo, str(o.get("desc", "")), ("\n" + ", ".join(efectos)) if not efectos.is_empty() else ""]
 	_boton_usar.disabled = not o.has("comer")
 
 
@@ -609,3 +696,178 @@ func intro(lineas: Array[String], al_terminar: Callable) -> void:
 
 func mostrar_diario_nuevo() -> void:
 	alternar_panel("diario")
+
+
+# ---------------------------------------------------------------- Objetivo actual
+
+func _crear_objetivo() -> void:
+	_objetivo_panel = PanelContainer.new()
+	_objetivo_panel.add_theme_stylebox_override("panel", estilo_panel(Color(0.08, 0.12, 0.16, 0.78), 6, 1))
+	_objetivo_panel.position = Vector2(24, 92)
+	_objetivo_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.add_child(_objetivo_panel)
+	_objetivo_txt = _label("", 21, Color("fff3d6"), false)
+	_objetivo_txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_objetivo_txt.custom_minimum_size = Vector2(470, 0)
+	_objetivo_panel.add_child(_objetivo_txt)
+
+
+func _refrescar_objetivo() -> void:
+	if _objetivo_txt == null:
+		return
+	var t := Juego.objetivo_actual()
+	_objetivo_panel.visible = bool(Juego.ajuste("mostrar_objetivos")) and t != ""
+	_objetivo_txt.text = "PARTE 1 · %d/%d\n▸ %s" % [Juego.objetivos_cumplidos(), Juego.OBJETIVOS.size(), t]
+	_objetivo_panel.reset_size()
+
+
+# ---------------------------------------------------------------- Subtítulos (escenas sin pantalla negra)
+
+func _crear_subtitulos() -> void:
+	_subtitulo_caja = PanelContainer.new()
+	_subtitulo_caja.add_theme_stylebox_override("panel", estilo_panel(Color(0.03, 0.05, 0.07, 0.72), 10, 0))
+	_anclar(_subtitulo_caja, Rect2(0.5, 1, 0.5, 1), Rect2(-640, -230, 640, -150))
+	_subtitulo_caja.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_subtitulo_caja.modulate.a = 0.0
+	_raiz.add_child(_subtitulo_caja)
+	_subtitulo = _label("", 30, Color("fff6dc"))
+	_subtitulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_subtitulo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_subtitulo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_subtitulo_caja.add_child(_subtitulo)
+
+
+func subtitulo(texto: String, segundos: float = 4.0) -> void:
+	_subtitulo.text = texto
+	if _tween_sub != null:
+		_tween_sub.kill()
+	_tween_sub = create_tween()
+	_tween_sub.tween_property(_subtitulo_caja, "modulate:a", 1.0, 0.4)
+	_tween_sub.tween_interval(segundos)
+	_tween_sub.tween_property(_subtitulo_caja, "modulate:a", 0.0, 0.6)
+
+
+# ---------------------------------------------------------------- Videos (cinemáticas)
+
+## Reproduce un video a pantalla completa (Ogg Theora) con botón para saltarlo.
+func reproducir_video(ruta: String, al_terminar: Callable) -> void:
+	_video_fin = al_terminar
+	_video = VideoStreamPlayer.new()
+	_video.stream = load(ruta) as VideoStream
+	_video.expand = true
+	_video.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_video.finished.connect(_terminar_video)
+	_raiz.add_child(_video)
+	var saltar := Button.new()
+	saltar.text = "Saltar ▸"
+	saltar.custom_minimum_size = Vector2(200, 64)
+	_anclar(saltar, Rect2(1, 1, 1, 1), Rect2(-230, -96, -30, -32))
+	saltar.pressed.connect(_terminar_video)
+	_video.add_child(saltar)
+	_controles.visible = false
+	_video.play()
+
+
+func _terminar_video() -> void:
+	if _video == null:
+		return
+	_video.queue_free()
+	_video = null
+	_controles.visible = tactil
+	if _video_fin.is_valid():
+		_video_fin.call()
+
+
+# ---------------------------------------------------------------- Fin de la Parte 1
+
+func fin_de_parte(entrada_diario: String) -> void:
+	_fin_texto.text = "Inés sobrevivió a sus primeros días en la isla: encontró agua, rescató lo que pudo del Santa Rosalía, encendió fuego, levantó un refugio y vio los acantilados de Tacana.\n\n«%s»\n\nContinuará en la Parte 2: los grabados de la cueva y la primera señal de que alguien estuvo aquí antes." % entrada_diario
+	alternar_panel("fin")
+
+
+# ---------------------------------------------------------------- Ajustes
+
+func _aplicar_ajustes() -> void:
+	if _raiz == null:
+		return
+	# Tamaño de toda la interfaz (textos y paneles)
+	var k := clampf(float(Juego.ajuste("tam_texto")), 0.8, 1.4)
+	var vista := get_viewport().get_visible_rect().size
+	_raiz.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_raiz.scale = Vector2(k, k)
+	_raiz.size = vista / k
+	# Tamaño y lado de los controles táctiles
+	var c := clampf(float(Juego.ajuste("tam_controles")), 0.7, 1.4)
+	var derecha := str(Juego.ajuste("lado_joystick")) == "derecha"
+	var e_tam := (130.0 if tactil else 62.0) * c
+	var m_tam := (110.0 if tactil else 92.0) * c
+	if derecha:
+		_anclar(_boton_e, Rect2(0, 1, 0, 1), Rect2(30 + m_tam + 40, -30 - e_tam, 30 + m_tam + 40 + e_tam, -30))
+		_anclar(_boton_mochila, Rect2(0, 1, 0, 1), Rect2(20, -30 - m_tam, 20 + m_tam, -30))
+		_anclar(_etiqueta_mochila, Rect2(0, 1, 0, 1), Rect2(20 + m_tam + 40 + e_tam + 16, -104, 20 + m_tam + 40 + e_tam + 190, -58))
+		_anclar(_joystick, Rect2(0.5, 0, 1, 1), Rect2(0, 120, 0, 0))
+	else:
+		_anclar(_boton_e, Rect2(1, 1, 1, 1), Rect2(-20 - m_tam - 40 - e_tam, -30 - e_tam, -20 - m_tam - 40, -30))
+		_anclar(_boton_mochila, Rect2(1, 1, 1, 1), Rect2(-20 - m_tam, -30 - m_tam, -20, -30))
+		_anclar(_etiqueta_mochila, Rect2(1, 1, 1, 1), Rect2(-20 - m_tam - 40 - e_tam - 190, -104, -20 - m_tam - 40 - e_tam - 16, -58))
+		_anclar(_joystick, Rect2(0, 0, 0.5, 1), Rect2(0, 120, 0, 0))
+	_etiqueta_mochila.visible = not tactil
+	_joystick.set("radio_flotante", 150.0 * c)
+	_refrescar_objetivo()
+
+
+func _fila_ajuste(titulo: String, opciones: Array, actual: Variant, al_elegir: Callable) -> void:
+	var fila := HBoxContainer.new()
+	fila.add_theme_constant_override("separation", 10)
+	var t := _label(titulo, 24, TEXTO)
+	t.custom_minimum_size = Vector2(330, 0)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	fila.add_child(t)
+	for op: Array in opciones:
+		var b := Button.new()
+		b.text = str(op[0])
+		b.toggle_mode = true
+		b.button_pressed = op[1] == actual or (typeof(actual) == TYPE_FLOAT and typeof(op[1]) == TYPE_FLOAT and absf(float(actual) - float(op[1])) < 0.01)
+		b.custom_minimum_size = Vector2(150, 60)
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 22)
+		var valor: Variant = op[1]
+		b.pressed.connect(func() -> void:
+			al_elegir.call(valor)
+			_refrescar_ajustes())
+		fila.add_child(b)
+	_ajustes_caja.add_child(fila)
+
+
+func _refrescar_ajustes() -> void:
+	for c in _ajustes_caja.get_children():
+		c.queue_free()
+	var cambiar := func(clave: String) -> Callable:
+		return func(v: Variant) -> void: Juego.cambiar_ajuste(clave, v)
+	_fila_ajuste("Tamaño de la interfaz", [["Pequeño", 0.85], ["Normal", 1.0], ["Grande", 1.2]], Juego.ajuste("tam_texto"), cambiar.call("tam_texto"))
+	_fila_ajuste("Tamaño de los controles", [["Pequeño", 0.8], ["Normal", 1.0], ["Grande", 1.3]], Juego.ajuste("tam_controles"), cambiar.call("tam_controles"))
+	_fila_ajuste("Joystick (mover)", [["Izquierda", "izquierda"], ["Derecha", "derecha"]], Juego.ajuste("lado_joystick"), cambiar.call("lado_joystick"))
+	_fila_ajuste("Dificultad", [["Relajado", "relajado"], ["Normal", "normal"], ["Náufrago", "naufrago"]], Juego.ajuste("dificultad"), cambiar.call("dificultad"))
+	_fila_ajuste("Olas y agua animada", [["Sí", true], ["No", false]], Juego.ajuste("efectos_agua"), cambiar.call("efectos_agua"))
+	_fila_ajuste("Mostrar el objetivo", [["Sí", true], ["No", false]], Juego.ajuste("mostrar_objetivos"), cambiar.call("mostrar_objetivos"))
+	_fila_ajuste("Guardado automático", [["Sí", true], ["No", false]], Juego.ajuste("autoguardado"), cambiar.call("autoguardado"))
+	if not OS.has_feature("mobile"):
+		_fila_ajuste("Pantalla completa", [["Sí", true], ["No", false]], Juego.ajuste("pantalla_completa"), cambiar.call("pantalla_completa"))
+	var borrar := Button.new()
+	borrar.text = "Borrar la partida guardada"
+	borrar.custom_minimum_size = Vector2(420, 64)
+	borrar.pressed.connect(func() -> void:
+		if borrar.text.begins_with("¿"):
+			DirAccess.remove_absolute(Juego.RUTA_GUARDADO)
+			get_tree().paused = false
+			Juego.en_partida = false
+			Juego.nueva_partida()
+			get_tree().change_scene_to_file("res://escenas/menu.tscn")
+		else:
+			borrar.text = "¿Seguro? Toca otra vez para borrar")
+	_ajustes_caja.add_child(borrar)
+	var volver := Button.new()
+	volver.text = "Volver"
+	volver.custom_minimum_size = Vector2(420, 64)
+	volver.pressed.connect(func() -> void: alternar_panel("pausa"))
+	_ajustes_caja.add_child(volver)

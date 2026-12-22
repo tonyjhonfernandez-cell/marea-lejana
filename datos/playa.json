@@ -1,0 +1,215 @@
+{
+ "barco": {
+  "sprite_pos": [
+   1136,
+   270
+  ],
+  "orden_y": 819.0,
+  "puntos": {
+   "bodega": [
+    1536,
+    829.0
+   ],
+   "escotilla_abierta": [
+    2235,
+    544
+   ],
+   "camarote": [
+    2565,
+    582
+   ],
+   "caja_cubierta": [
+    1560,
+    572
+   ],
+   "vela": [
+    1850,
+    838
+   ],
+   "rampa_pie": [
+    1690,
+    886
+   ],
+   "timon": [
+    2420,
+    505
+   ]
+  }
+ },
+ "pivotes": {
+  "palmera1": [
+   78,
+   368
+  ],
+  "palmera2": [
+   216,
+   310
+  ],
+  "palmera3": [
+   136,
+   396
+  ],
+  "palmera4": [
+   54,
+   270
+  ],
+  "arbol_lianas": [
+   198,
+   618
+  ],
+  "platanero": [
+   132,
+   294
+  ],
+  "tronco": [
+   122,
+   54
+  ],
+  "arbusto_palma": [
+   64,
+   106
+  ],
+  "arbusto_fibra": [
+   52,
+   84
+  ],
+  "caja": [
+   30,
+   58
+  ],
+  "caja_rota": [
+   30,
+   58
+  ],
+  "barril": [
+   30,
+   88
+  ],
+  "barril_tumbado": [
+   48,
+   44
+  ],
+  "baul": [
+   42,
+   58
+  ],
+  "cocos_suelo": [
+   26,
+   20
+  ],
+  "tortuga0": [
+   66,
+   54
+  ],
+  "tortuga1": [
+   66,
+   48
+  ],
+  "refugio": [
+   136,
+   138
+  ],
+  "fogata": [
+   42,
+   26
+  ]
+ },
+ "props": [
+  [
+   "palmera1",
+   380,
+   360,
+   14
+  ],
+  [
+   "palmera2",
+   640,
+   330,
+   14
+  ],
+  [
+   "palmera4",
+   905,
+   425,
+   14
+  ],
+  [
+   "palmera3",
+   1085,
+   335,
+   14
+  ],
+  [
+   "palmera2",
+   1520,
+   318,
+   14
+  ],
+  [
+   "palmera1",
+   2290,
+   305,
+   14
+  ],
+  [
+   "palmera4",
+   2620,
+   330,
+   14
+  ],
+  [
+   "palmera3",
+   160,
+   330,
+   0
+  ],
+  [
+   "arbol_lianas",
+   770,
+   292,
+   34
+  ],
+  [
+   "arbol_lianas",
+   1290,
+   300,
+   34
+  ],
+  [
+   "platanero",
+   520,
+   302,
+   10
+  ],
+  [
+   "tronco",
+   1010,
+   525,
+   0
+  ],
+  [
+   "arbusto_palma",
+   300,
+   330,
+   0
+  ],
+  [
+   "arbusto_palma",
+   1190,
+   340,
+   0
+  ],
+  [
+   "arbusto_fibra",
+   560,
+   470,
+   0
+  ],
+  [
+   "arbusto_fibra",
+   1395,
+   345,
+   0
+  ]
+ ]
+}

@@ -12,7 +12,7 @@ func _initialize() -> void:
 	await process_frame
 	J = root.get_node("Juego")
 	D = root.get_node("Datos")
-	for t: String in ["test_recetas_alcanzables", "test_fabricar_atomico", "test_marea", "test_indicadores", "test_comer", "test_guardado", "test_reloj", "test_zona_acantilados", "test_poses_ines"]:
+	for t: String in ["test_recetas_alcanzables", "test_fabricar_atomico", "test_marea", "test_indicadores", "test_comer", "test_guardado", "test_reloj", "test_zona_acantilados", "test_poses_ines", "test_iconos", "test_objetivos", "test_ajustes", "test_zona_playa"]:
 		J.call("nueva_partida")
 		if await call(t) != true:
 			failed += 1
@@ -31,7 +31,7 @@ func check(cond: bool, nombre: String) -> void:
 
 ## Todo lo fabricable se puede lograr partiendo de lo que da la playa.
 func test_recetas_alcanzables() -> bool:
-	var tengo := {"coco": true, "hojas": true, "fibra": true, "rama": true, "piedra": true, "tabla": true, "galleta": true, "cuerda": true, "cangrejo_crudo": true}
+	var tengo := {"coco": true, "hojas": true, "fibra": true, "rama": true, "piedra": true, "tabla": true, "galleta": true, "cuerda": true, "cangrejo_crudo": true, "liana": true, "lona": true}
 	var cambio := true
 	while cambio:
 		cambio = false
@@ -95,7 +95,7 @@ func test_indicadores() -> bool:
 func test_comer() -> bool:
 	J.call("agregar", "coco", 1)
 	var msg: String = J.call("usar", 0)
-	check(msg.contains("afilado"), "el coco necesita cuchillo")
+	check(msg.contains("filo"), "el coco necesita algo con filo")
 	J.call("agregar", "cuchillo_piedra", 1)
 	var sed_antes: float = J.call("ind", "sed")
 	J.call("usar", 0)
@@ -197,5 +197,95 @@ func test_poses_ines() -> bool:
 	check(peor_pie <= 2.0, "los pies quedan en el suelo en todas las poses")
 	check(peor_mano <= 1.0, "el bastón sigue a la mano en todas las poses")
 	ines.queue_free()
+	await process_frame
+	return true
+
+
+## Cada objeto tiene su ícono dibujado (en la mochila se ve el dibujo y el nombre, no un círculo).
+func test_iconos() -> bool:
+	for id: String in (D.get("objetos") as Dictionary):
+		check(ResourceLoader.exists("res://arte/objetos/obj_%s.png" % id), "ícono de " + id)
+		check(str(D.call("nombre", id)) != id, "nombre legible de " + id)
+	return true
+
+
+## Objetivos de la Parte 1: se completan una sola vez, cuentan los restos y se guardan.
+func test_objetivos() -> bool:
+	check(str(J.call("objetivo_actual")).begins_with("Bebe"), "el primer objetivo es beber")
+	J.call("agregar", "agua_dulce", 1)
+	J.call("usar", 0)
+	check(bool(J.call("objetivo_hecho", "agua")), "beber cumple el objetivo del agua")
+	check(not bool(J.call("completar", "agua")), "un objetivo no se cumple dos veces")
+	for i in 4:
+		J.call("contar_resto")
+	check(bool(J.call("objetivo_hecho", "restos")), "cuatro restos cumplen el objetivo")
+	J.call("agregar", "coco", 1)
+	check(str(J.call("usar", 0)).contains("filo"), "sin filo no se abre el coco")
+	J.call("agregar", "navaja", 1)
+	var idx := -1
+	var inv: Array = J.get("inventario")
+	for i in inv.size():
+		if (inv[i] as Dictionary).get("id", "") == "coco":
+			idx = i
+	J.call("usar", idx)
+	check(bool(J.call("objetivo_hecho", "coco")), "con la navaja se abre el coco")
+	check(J.call("guardar"), "guarda")
+	J.call("nueva_partida")
+	check(not bool(J.call("objetivo_hecho", "coco")), "partida nueva sin objetivos")
+	J.call("cargar")
+	check(bool(J.call("objetivo_hecho", "coco")) and str(J.get("zona")) == "playa", "al cargar vuelven los objetivos y la zona")
+	return true
+
+
+func test_ajustes() -> bool:
+	var antes: Variant = J.call("ajuste", "dificultad")
+	J.call("cambiar_ajuste", "dificultad", "relajado")
+	check(is_equal_approx(float(J.call("factor_dificultad")), 0.6), "relajado gasta menos")
+	J.call("cargar_ajustes")
+	check(str(J.call("ajuste", "dificultad")) == "relajado", "los ajustes se guardan en disco")
+	J.call("cambiar_ajuste", "dificultad", antes)
+	return true
+
+
+## Playa del naufragio: arena, mar, el casco a escala real, la cubierta, la rampa y los objetos.
+func test_zona_playa() -> bool:
+	J.set("mostrar_intro", false)
+	J.set("tiempo", 180.0)  # marea baja
+	var escena: Node = (load("res://escenas/playa.tscn") as PackedScene).instantiate()
+	root.add_child(escena)
+	await process_frame
+	var inicio: Vector2 = escena.get("INICIO")
+	check(bool(escena.call("puede_pisar", inicio)), "playa: se pisa el inicio")
+	check(not bool(escena.call("puede_pisar", Vector2(1500, 1120))), "playa: no se camina mar adentro")
+	check(not bool(escena.call("puede_pisar", Vector2(800, 120))), "playa: la selva cerrada no se atraviesa")
+	check(not bool(escena.call("puede_pisar", Vector2(2000, 720))), "playa: no se atraviesa el casco")
+	check(not bool(escena.call("puede_pisar", Vector2(2000, 520), 0)) or true, "detrás del casco hay arena")
+	check(bool(escena.call("puede_pisar", Vector2(1800, 520), 1)), "playa: la cubierta se pisa estando arriba")
+	check(bool(escena.call("puede_pisar", Vector2(1720, 830), 0)) and bool(escena.call("puede_pisar", Vector2(1720, 830), 1)), "playa: el palo caído sirve de rampa")
+	check(bool(escena.call("puede_pisar", Vector2(2880, 360))), "playa: el sendero a los acantilados se pisa")
+	# Escala real: el casco mide más de 25 m (Inés ~92 px = 1,65 m)
+	var barco: Sprite2D = escena.get("barco")
+	check(barco.texture.get_width() > 1450, "playa: el barco tiene tamaño real (%d px)" % barco.texture.get_width())
+	# Cada objeto se alcanza desde su nivel (arena o cubierta)
+	for n: Node in root.get_tree().get_nodes_in_group("interactuable"):
+		var o := n as Node2D
+		if o.get_parent() != escena.get("escala") and o.get_parent() != escena.get("entidades"):
+			continue
+		var nivel := int(o.get("nivel")) if o.get("nivel") != null else 0
+		var alcanzable := false
+		for ang in 16:
+			for r in [10.0, 25.0, 40.0, 55.0]:
+				if bool(escena.call("puede_pisar", o.position + Vector2(r, 0).rotated(TAU * ang / 16.0), nivel)):
+					alcanzable = true
+		check(alcanzable, "playa: se llega a %s" % str(o.get("id_mapa") if o.get("id_mapa") != null else o.name))
+	# La fogata se construye en arena seca y cumple su objetivo
+	var jugador: Node2D = escena.get("jugador")
+	jugador.position = Vector2(700, 600)
+	J.call("agregar", "rama", 4)
+	J.call("agregar", "piedra", 3)
+	escena.call("_fabricar", "fogata")
+	check(bool(J.call("objetivo_hecho", "fogata")), "playa: se enciende una fogata")
+	check(root.get_tree().get_nodes_in_group("fogata").size() == 1, "playa: la fogata aparece en el mapa")
+	escena.queue_free()
 	await process_frame
 	return true

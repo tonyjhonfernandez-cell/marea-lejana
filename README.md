@@ -50,3 +50,15 @@ Abre la página con `?prueba` al final (por ejemplo `.../marea-lejana/?prueba`) 
 - El arte es provisional, dibujado por código. Para poner el arte final, ver la lista en `DISEÑO.md`.
 - Pruebas automáticas: `godot --headless --path . --script res://tests/test_runner.gd`.
 - Cada cambio en `main` exporta Web, Windows y Android con GitHub Actions (`.github/workflows/exportar.yml`).
+
+
+## Parte 1: La playa del naufragio
+
+- Empieza en la playa, junto al casco del **Santa Rosalía** encallado a escala real (unos 27 m de eslora; Inés mide 1,65 m).
+- Se puede **subir a la cubierta** por el palo mayor caído (con marea baja), entrar a la **bodega** por el boquete y al **camarote del capitán**.
+- En la selva hay **palmeras con cocos**, **árboles con lianas**, plátanos, hojas, fibra, piedras y un tronco para partir leña con el hacha.
+- Animales: cangrejos, gaviotas y una tortuga marina.
+- Objetivos de la Parte 1 arriba a la izquierda; al cumplirlos todos y dormir en el refugio aparece el final de la parte.
+- **Guardado automático**: tras cada cambio, cada 30 s, al cambiar de zona y al cerrar o cambiar de pestaña.
+- **Ajustes** (Pausa › Ajustes): tamaño de la interfaz y de los controles, lado del joystick, dificultad, agua animada, objetivo visible, autoguardado, pantalla completa y borrar partida.
+- Cinemáticas: si existe `res://videos/inicio.ogv` se reproduce al empezar (con botón Saltar).

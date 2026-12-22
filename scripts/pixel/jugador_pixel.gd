@@ -16,6 +16,9 @@ var corriendo := false
 var andando := false
 var en_el_agua := false
 var controles_activos := true
+var nivel := 0                   ## 0 = suelo, 1 = cubierta del barco
+var _tumbada := 0.0              ## 0 = de pie, 1 = acostada en la arena (inicio de la partida)
+var _tumbar_meta := 0.0
 var zona: Node                   ## Debe tener puede_pisar(pos) y en_agua(pos)
 var _mirando := 1.0
 var _t := 0.0
@@ -60,6 +63,13 @@ func _pieza(nombre: String, pivote: Vector2) -> Sprite2D:
 	return s
 
 
+## Acostarla en la arena (true) o que se levante despacio (false).
+func tumbar(si: bool) -> void:
+	_tumbar_meta = 1.0 if si else 0.0
+	if si:
+		_tumbada = 1.0
+
+
 ## Animación de agacharse para recoger algo.
 func accion() -> void:
 	_agachado = 0.5
@@ -86,11 +96,11 @@ func _physics_process(delta: float) -> void:
 	var antes := position
 	if paso != Vector2.ZERO and zona != null:
 		var nuevo := position + paso
-		if bool(zona.call("puede_pisar", nuevo)):
+		if bool(zona.call("puede_pisar", nuevo, nivel)):
 			position = nuevo
-		elif bool(zona.call("puede_pisar", position + Vector2(paso.x, 0))):
+		elif bool(zona.call("puede_pisar", position + Vector2(paso.x, 0), nivel)):
 			position += Vector2(paso.x, 0)
-		elif bool(zona.call("puede_pisar", position + Vector2(0, paso.y))):
+		elif bool(zona.call("puede_pisar", position + Vector2(0, paso.y), nivel)):
 			position += Vector2(0, paso.y)
 	var movido := position.distance_to(antes)
 	andando = movido > 0.01
@@ -120,6 +130,13 @@ func _animar(_delta: float) -> void:
 		bote = sin(_t * 2.2) * 0.6  # respiración
 	var giro := sin(_fase) * amplitud
 	_aplicar_pose(giro, bote, inclinacion, _progreso_agachado())
+	_tumbada = move_toward(_tumbada, _tumbar_meta, _delta * 0.9)
+	if _tumbada > 0.0:
+		var t := smoothstep(0.0, 1.0, _tumbada)
+		_figura.rotation = lerpf(inclinacion, -PI / 2.0, t)
+		_figura.position = Vector2(lerpf(0.0, 46.0, t), lerpf(0.0, -4.0, t))
+	else:
+		_figura.position = Vector2.ZERO
 
 
 ## Progreso del gesto de recoger: 0 = de pie, 1 = inclinada del todo (sube y baja en 0,5 s).

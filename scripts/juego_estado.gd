@@ -6,6 +6,22 @@ signal inventario_cambiado
 signal mensaje(texto: String)
 
 const RUTA_GUARDADO := "user://partida.json"
+const RUTA_AJUSTES := "user://ajustes.json"
+const ESCENAS := {"playa": "res://escenas/playa.tscn", "acantilados": "res://escenas/acantilados.tscn"}
+## Objetivos de la Parte 1, en orden. Se marcan con completar(id).
+const OBJETIVOS: Array[Array] = [
+	["agua", "Bebe algo: la sed aprieta"],
+	["restos", "Revisa los restos del barco en la playa"],
+	["bodega", "Entra a la bodega por el boquete del casco"],
+	["cubierta", "Sube a la cubierta por el palo caído (con marea baja)"],
+	["coco", "Abre un coco con algo afilado"],
+	["lianas", "Corta lianas en el borde de la selva"],
+	["fogata", "Enciende una fogata en la arena"],
+	["refugio", "Construye un refugio antes de la noche"],
+	["acantilados", "Explora los acantilados por el sendero del este"],
+	["dormir", "Duerme en el refugio"],
+]
+const RESTOS_TOTAL := 4
 const SLOTS := 12
 const MAX_PILA := 20
 const INDICADORES: Array[String] = ["salud", "hambre", "sed", "energia", "temperatura", "animo"]
@@ -23,6 +39,16 @@ var pos_jugador: Vector2 = POS_INICIO
 var vector_tactil: Vector2 = Vector2.ZERO  ## Lo escribe el joystick táctil
 var mostrar_intro := true
 var zona_nombre := "Playa del naufragio"
+var zona := "playa"               ## Escena donde está la protagonista
+var entrada := ""                 ## Por dónde entra a la escena ("" = posición guardada)
+var en_partida := false           ## true mientras una escena de juego está activa (para autoguardar)
+var ajustes: Dictionary = {}
+var _guardar_en := -1.0           ## Cuenta atrás para el autoguardado diferido
+var _reloj_guardado := 0.0
+var _js_visibilidad: JavaScriptObject
+
+signal ajustes_cambiados
+signal objetivo_cambiado
 
 var _tema: Theme
 
@@ -34,9 +60,151 @@ func tema() -> Theme:
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_crear_acciones()
 	_aplicar_tema()
+	cargar_ajustes()
 	nueva_partida()
+	inventario_cambiado.connect(func() -> void: pedir_guardado())
+	if OS.has_feature("web"):
+		# Al cambiar de pestaña o cerrar la página del navegador se guarda al instante
+		_js_visibilidad = JavaScriptBridge.create_callback(func(_a: Array) -> void: guardar_ahora())
+		var doc: JavaScriptObject = JavaScriptBridge.get_interface("document")
+		var win: JavaScriptObject = JavaScriptBridge.get_interface("window")
+		if doc != null:
+			doc.addEventListener("visibilitychange", _js_visibilidad)
+		if win != null:
+			win.addEventListener("pagehide", _js_visibilidad)
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		guardar_ahora()
+
+
+## Autoguardado: diferido 2 s tras cada cambio y además cada 30 s de juego.
+func _process(delta: float) -> void:
+	if not en_partida or not bool(ajustes.get("autoguardado", true)):
+		return
+	_reloj_guardado += delta
+	if _reloj_guardado >= 30.0:
+		_reloj_guardado = 0.0
+		guardar()
+	if _guardar_en >= 0.0:
+		_guardar_en -= delta
+		if _guardar_en < 0.0:
+			guardar()
+
+
+func pedir_guardado() -> void:
+	if en_partida:
+		_guardar_en = 2.0
+
+
+func guardar_ahora() -> void:
+	if en_partida:
+		guardar()
+
+
+# ---------------------------------------------------------------- Ajustes
+
+const AJUSTES_BASE := {
+	"tam_controles": 1.0,      ## 0.7 .. 1.4
+	"lado_joystick": "izquierda",
+	"tam_texto": 1.0,          ## 0.8 .. 1.4
+	"dificultad": "normal",    ## relajado, normal, naufrago
+	"efectos_agua": true,
+	"mostrar_objetivos": true,
+	"autoguardado": true,
+	"pantalla_completa": false,
+}
+
+
+func cargar_ajustes() -> void:
+	ajustes = AJUSTES_BASE.duplicate()
+	if FileAccess.file_exists(RUTA_AJUSTES):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(RUTA_AJUSTES))
+		if d is Dictionary:
+			for k: String in (d as Dictionary):
+				if ajustes.has(k):
+					ajustes[k] = (d as Dictionary)[k]
+
+
+func cambiar_ajuste(clave: String, valor: Variant) -> void:
+	ajustes[clave] = valor
+	var f := FileAccess.open(RUTA_AJUSTES, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(ajustes))
+		f.close()
+	if clave == "pantalla_completa" and not OS.has_feature("mobile"):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if bool(valor) else DisplayServer.WINDOW_MODE_WINDOWED)
+	ajustes_cambiados.emit()
+
+
+func ajuste(clave: String) -> Variant:
+	return ajustes.get(clave, AJUSTES_BASE.get(clave))
+
+
+## Multiplicador del hambre, la sed y el cansancio según la dificultad.
+func factor_dificultad() -> float:
+	match str(ajuste("dificultad")):
+		"relajado":
+			return 0.6
+		"naufrago":
+			return 1.35
+	return 1.0
+
+
+# ---------------------------------------------------------------- Objetivos
+
+func objetivo_hecho(id: String) -> bool:
+	return bool(flags.get("obj_" + id, false))
+
+
+## Marca un objetivo como cumplido (una sola vez). Devuelve true si es nuevo.
+func completar(id: String) -> bool:
+	if objetivo_hecho(id):
+		return false
+	flags["obj_" + id] = true
+	for o: Array in OBJETIVOS:
+		if o[0] == id:
+			avisar("✔ " + str(o[1]))
+	objetivo_cambiado.emit()
+	pedir_guardado()
+	return true
+
+
+## Texto del objetivo pendiente más temprano ("" si la Parte 1 está completa).
+func objetivo_actual() -> String:
+	for o: Array in OBJETIVOS:
+		if not objetivo_hecho(str(o[0])):
+			var t := str(o[1])
+			if o[0] == "restos":
+				t += " (%d/%d)" % [int(flags.get("restos", 0)), RESTOS_TOTAL]
+			return t
+	return ""
+
+
+func objetivos_cumplidos() -> int:
+	var n := 0
+	for o: Array in OBJETIVOS:
+		if objetivo_hecho(str(o[0])):
+			n += 1
+	return n
+
+
+func contar_resto() -> void:
+	flags["restos"] = int(flags.get("restos", 0)) + 1
+	objetivo_cambiado.emit()
+	if int(flags["restos"]) >= RESTOS_TOTAL:
+		completar("restos")
+
+
+func tiene_cortante() -> bool:
+	for s: Dictionary in inventario:
+		if not s.is_empty() and bool(Datos.objeto(str(s["id"])).get("cortante", false)):
+			return true
+	return false
 
 
 # ---------------------------------------------------------------- Controles
@@ -101,7 +269,9 @@ func nueva_partida() -> void:
 	flags = {}
 	pos_jugador = POS_INICIO
 	mostrar_intro = true
-	diario = ["Día 1. El Santa Rosalía ya no existe. Desperté al pie de unos acantilados, en una isla que no figura en ningún mapa, con Brea a mi lado. Tengo sed. Primero, agua y comida."]
+	zona = "playa"
+	entrada = "inicio"
+	diario = ["Día 1. El Santa Rosalía ya no existe. Desperté en la arena, junto a su casco partido, en una isla que no figura en ningún mapa. Brea está viva. Tengo sed. Primero, agua; después, ver qué se puede salvar del barco."]
 	inventario_cambiado.emit()
 
 
@@ -111,7 +281,8 @@ func hay_partida_guardada() -> bool:
 
 func guardar() -> bool:
 	var datos := {
-		"version": 1,
+		"version": 2,
+		"zona": zona,
 		"indicadores": indicadores,
 		"inventario": inventario,
 		"tiempo": tiempo,
@@ -158,6 +329,10 @@ func cargar() -> bool:
 	flags = d.get("flags", {})
 	var p: Array = d.get("pos", [POS_INICIO.x, POS_INICIO.y])
 	pos_jugador = Vector2(float(p[0]), float(p[1]))
+	zona = str(d.get("zona", "acantilados" if int(d.get("version", 1)) < 2 else "playa"))
+	if not ESCENAS.has(zona):
+		zona = "playa"
+	entrada = ""
 	mostrar_intro = false
 	inventario_cambiado.emit()
 	return true
@@ -247,15 +422,16 @@ func actualizar_indicadores(delta: float, ctx: Dictionary) -> bool:
 	var corriendo: bool = ctx.get("corriendo", false)
 	var en_agua: bool = ctx.get("en_agua", false)
 
-	cambiar("hambre", -Datos.valor("consumo_hambre", 0.09) * delta)
+	var dif := factor_dificultad()
+	cambiar("hambre", -Datos.valor("consumo_hambre", 0.09) * delta * dif)
 	var sed := Datos.valor("consumo_sed", 0.15)
 	if not es_noche() and hora() > 11.0 and hora() < 15.0 and not en_refugio:
 		sed *= 1.4  # El sol del mediodía da más sed
-	cambiar("sed", -sed * delta)
+	cambiar("sed", -sed * delta * dif)
 	var energia := Datos.valor("consumo_energia_corriendo", 0.25) if corriendo else Datos.valor("consumo_energia", 0.06)
 	if cerca_fuego and not corriendo:
 		energia = -0.05  # Sentarse junto al fuego descansa
-	cambiar("energia", -energia * delta)
+	cambiar("energia", -energia * delta * (dif if energia > 0.0 else 1.0))
 
 	var animo := Datos.valor("consumo_animo", 0.025)
 	if es_noche() and not cerca_fuego:
@@ -395,8 +571,10 @@ func usar(slot: int) -> String:
 			return "Esto se usa junto a una fogata."
 		return "No se puede comer ni beber."
 	var req: String = o.get("requiere", "")
-	if req != "" and contar(req) == 0:
-		return "Necesitas algo afilado para abrirlo (%s)." % Datos.nombre(req)
+	if req == "cortante" and not tiene_cortante():
+		return "Necesitas algo con filo para abrirlo: una navaja, un cuchillo o un hacha."
+	elif req != "" and req != "cortante" and contar(req) == 0:
+		return "Necesitas %s." % Datos.nombre(req)
 	var copia := _copia_inventario()
 	_quitar_en(copia, id, 1)
 	var deja: String = o.get("deja", "")
@@ -408,6 +586,10 @@ func usar(slot: int) -> String:
 		cambiar(k, float(efectos[k]))
 	registrar("comido")
 	inventario_cambiado.emit()
+	if float(efectos.get("sed", 0)) > 0.0:
+		completar("agua")
+	if id == "coco":
+		completar("coco")
 	return "%s: ¡mucho mejor!" % Datos.nombre(id)
 
 
