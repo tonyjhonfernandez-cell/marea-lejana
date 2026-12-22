@@ -1,55 +1,87 @@
 extends Node2D
-## Inés en pixel art: se mueve por la zona respetando dónde se puede pisar.
-## Camina moviendo las botas por separado y con un leve balanceo.
+## Inés en pixel art, animada por piezas (piernas, cuerpo y bastón):
+## camina, corre, respira, se agacha a recoger y se hunde en las pozas con ondas y salpicaduras.
 
-const VELOCIDAD := 118.0        ## Píxeles del mapa por segundo
+const VELOCIDAD := 118.0         ## Píxeles del mapa por segundo
 const VELOCIDAD_CORRER := 182.0
-const OFFSET := Vector2(-36, -101)  ## Los pies quedan en el origen
+const OFFSET := Vector2(-36, -101)   ## Esquina del dibujo respecto a los pies
+const CADERA_IZQ := Vector2(25, 70)  ## Pivotes en píxeles del dibujo
+const CADERA_DER := Vector2(40, 70)
+const MANO := Vector2(56, 50)
+const HUNDIMIENTO := 18.0        ## Cuánto se hunde dentro de una poza
 
 var corriendo := false
 var andando := false
+var en_el_agua := false
 var controles_activos := true
-var zona: Node                  ## Debe tener puede_pisar(pos) y en_agua(pos)
+var zona: Node                   ## Debe tener puede_pisar(pos) y en_agua(pos)
 var _mirando := 1.0
 var _t := 0.0
+var _fase := 0.0
+var _hundido := 0.0
+var _agachado := 0.0             ## Tiempo restante de la animación de recoger
 var _figura: Node2D
 var _cuerpo: Sprite2D
-var _bota_izq: Sprite2D
-var _bota_der: Sprite2D
+var _pierna_izq: Sprite2D
+var _pierna_der: Sprite2D
+var _baston: Sprite2D
+var _ondas: Node2D
+var _gotas: Array[Dictionary] = []
+var _anillos: Array[Dictionary] = []
+var _material: ShaderMaterial
 
 
 func _ready() -> void:
+	_material = ShaderMaterial.new()
+	_material.shader = load("res://shaders/sumergido.gdshader") as Shader
 	_figura = Node2D.new()
 	add_child(_figura)
-	_bota_izq = _sprite("res://arte/personajes/ines_bota_izq.png")
-	_bota_der = _sprite("res://arte/personajes/ines_bota_der.png")
-	_cuerpo = _sprite("res://arte/personajes/ines_cuerpo.png")
+	_pierna_der = _pieza("ines_pierna_der", CADERA_DER)
+	_pierna_izq = _pieza("ines_pierna_izq", CADERA_IZQ)
+	_cuerpo = _pieza("ines_cuerpo", Vector2.ZERO)
+	_baston = _pieza("ines_baston", MANO)
+	_ondas = Node2D.new()
+	_ondas.draw.connect(_dibujar_ondas)
+	add_child(_ondas)
 
 
-func _sprite(ruta: String) -> Sprite2D:
+## Cada pieza gira alrededor de su pivote (cadera o mano).
+func _pieza(nombre: String, pivote: Vector2) -> Sprite2D:
 	var s := Sprite2D.new()
-	s.texture = load(ruta) as Texture2D
+	s.texture = load("res://arte/personajes/%s.png" % nombre) as Texture2D
 	s.centered = false
-	s.offset = OFFSET
+	s.offset = -pivote
+	s.position = OFFSET + pivote
+	s.material = _material
+	s.set_meta("base", s.position)
 	_figura.add_child(s)
 	return s
+
+
+## Animación de agacharse para recoger algo.
+func accion() -> void:
+	_agachado = 0.5
 
 
 func _physics_process(delta: float) -> void:
 	_t += delta
 	var dir := Vector2.ZERO
-	if controles_activos:
+	if controles_activos and _agachado <= 0.0:
 		dir = Input.get_vector("mover_izquierda", "mover_derecha", "mover_arriba", "mover_abajo")
 		if dir == Vector2.ZERO:
 			dir = Juego.vector_tactil
 	dir = dir.limit_length(1.0)
 	corriendo = (Input.is_action_pressed("correr") or Juego.vector_tactil.length() > 0.95) and dir != Vector2.ZERO and Juego.ind("energia") > 5.0
+	en_el_agua = zona != null and bool(zona.call("en_agua", position))
+	if en_el_agua:
+		corriendo = false
 	var vel := VELOCIDAD_CORRER if corriendo else VELOCIDAD
 	if Juego.ind("energia") <= 0.0:
 		vel *= 0.6
-	if zona != null and bool(zona.call("en_agua", position)):
-		vel *= 0.55  # Dentro de una poza se avanza despacio
+	if en_el_agua:
+		vel *= 0.5
 	var paso := dir * vel * delta
+	var antes := position
 	if paso != Vector2.ZERO and zona != null:
 		var nuevo := position + paso
 		if bool(zona.call("puede_pisar", nuevo)):
@@ -58,32 +90,99 @@ func _physics_process(delta: float) -> void:
 			position += Vector2(paso.x, 0)
 		elif bool(zona.call("puede_pisar", position + Vector2(0, paso.y))):
 			position += Vector2(0, paso.y)
-	andando = dir != Vector2.ZERO
+	var movido := position.distance_to(antes)
+	andando = movido > 0.01
 	if absf(dir.x) > 0.15:
 		_mirando = signf(dir.x)
-	_animar()
+	# El ciclo de pasos avanza según lo que realmente se movió (así no "patina")
+	_fase += movido * (0.115 if not corriendo else 0.085)
+	_hundido = move_toward(_hundido, HUNDIMIENTO if en_el_agua else 0.0, 60.0 * delta)
+	_agachado = maxf(0.0, _agachado - delta)
+	_animar(delta)
+	_actualizar_agua(delta, movido)
 	queue_redraw()
+	_ondas.queue_redraw()
 
 
-func _animar() -> void:
+func _animar(_delta: float) -> void:
 	_figura.scale.x = _mirando
+	var amplitud := 0.0
+	var bote := 0.0
+	var inclinacion := 0.0
 	if andando:
-		var f := _t * (14.0 if corriendo else 10.0)
-		var a := sin(f)
-		_bota_izq.position = Vector2(a * 2.0, -maxf(0.0, a) * 3.0)
-		_bota_der.position = Vector2(-a * 2.0, -maxf(0.0, -a) * 3.0)
-		_cuerpo.position.y = -absf(a) * 1.5
-		_figura.rotation = sin(f) * 0.025
+		amplitud = 0.46 if corriendo else 0.32
+		bote = absf(sin(_fase)) * (3.0 if corriendo else 2.0)
+		inclinacion = 0.07 if corriendo else 0.02
 	else:
-		_bota_izq.position = Vector2.ZERO
-		_bota_der.position = Vector2.ZERO
-		_cuerpo.position.y = sin(_t * 2.0) * 0.6  # respiración
-		_figura.rotation = 0.0
+		_fase = lerpf(_fase, roundf(_fase / PI) * PI, 0.2)  # junta los pies al parar
+		bote = sin(_t * 2.2) * 0.6  # respiración
+	var giro := sin(_fase) * amplitud
+	# Recoger: el cuerpo baja y las piernas se doblan
+	var p := sin(PI * (1.0 - _agachado / 0.5)) if _agachado > 0.0 else 0.0
+	var baja := p * 15.0
+	var y := _hundido + bote + baja
+	_pierna_izq.rotation = giro
+	_pierna_der.rotation = -giro
+	_pierna_izq.position = (_pierna_izq.get_meta("base") as Vector2) + Vector2(0, _hundido + baja)
+	_pierna_der.position = (_pierna_der.get_meta("base") as Vector2) + Vector2(0, _hundido + baja)
+	_pierna_izq.scale.y = 1.0 - p * 0.45
+	_pierna_der.scale.y = 1.0 - p * 0.45
+	_cuerpo.position = (_cuerpo.get_meta("base") as Vector2) + Vector2(0, y)
+	_cuerpo.rotation = p * 0.22
+	_baston.position = (_baston.get_meta("base") as Vector2) + Vector2(p * 6.0, y)
+	_baston.rotation = -sin(_fase) * amplitud * 0.3 + p * 0.25
+	_figura.rotation = inclinacion
 
 
-func _draw() -> void:
+func _actualizar_agua(delta: float, movido: float) -> void:
+	var escala := global_scale.y
+	var superficie := global_position.y + (_hundido - HUNDIMIENTO - 1.0) * escala if _hundido > 0.5 else 100000.0
+	_material.set_shader_parameter("agua_y", superficie)
+	if en_el_agua:
+		if movido > 0.01 and randf() < 0.5:
+			_gotas.append({"p": Vector2(randf_range(-14, 14), -2), "v": Vector2(randf_range(-30, 30), randf_range(-70, -40)), "vida": 0.5})
+		if (movido > 0.01 and fmod(_t, 0.35) < delta) or (movido <= 0.01 and fmod(_t, 1.1) < delta):
+			_anillos.append({"r": 12.0, "vida": 1.0})
+	for g: Dictionary in _gotas:
+		g["v"] = (g["v"] as Vector2) + Vector2(0, 220) * delta
+		g["p"] = (g["p"] as Vector2) + (g["v"] as Vector2) * delta
+		g["vida"] = float(g["vida"]) - delta
+	for a: Dictionary in _anillos:
+		a["r"] = float(a["r"]) + 18.0 * delta
+		a["vida"] = float(a["vida"]) - delta * 0.9
+	_gotas = _gotas.filter(func(g: Dictionary) -> bool: return float(g["vida"]) > 0.0)
+	_anillos = _anillos.filter(func(a: Dictionary) -> bool: return float(a["vida"]) > 0.0)
+
+
+static func _elipse(ci: CanvasItem, centro: Vector2, rx: float, ry: float, desde: float, hasta: float, color: Color, ancho: float) -> void:
 	var pts := PackedVector2Array()
-	for i in 20:
-		var ang := TAU * i / 20.0
-		pts.append(Vector2(cos(ang) * 20.0, sin(ang) * 6.0 - 1.0))
-	draw_colored_polygon(pts, Color(0, 0, 0, 0.32))
+	for i in 17:
+		var a := lerpf(desde, hasta, i / 16.0)
+		pts.append(centro + Vector2(cos(a) * rx, sin(a) * ry))
+	ci.draw_polyline(pts, color, ancho)
+
+
+## Sombra en seco; en el agua, la mitad trasera de la onda (queda detrás de Inés).
+func _draw() -> void:
+	if _hundido < 0.5:
+		var pts := PackedVector2Array()
+		for i in 20:
+			var ang := TAU * i / 20.0
+			pts.append(Vector2(cos(ang) * 20.0, sin(ang) * 6.0 - 1.0))
+		draw_colored_polygon(pts, Color(0, 0, 0, 0.32))
+	else:
+		var a := _hundido / HUNDIMIENTO
+		_elipse(self, Vector2(0, -1), 17.0, 4.5, PI, TAU, Color(0.80, 0.93, 0.97, 0.45 * a), 1.0)
+
+
+## Delante de Inés: mitad frontal de la onda, anillos que se abren y gotas que salpican.
+func _dibujar_ondas() -> void:
+	if _hundido < 0.5 and _gotas.is_empty() and _anillos.is_empty():
+		return
+	var a := _hundido / HUNDIMIENTO
+	_elipse(_ondas, Vector2(0, -1), 17.0, 4.5, 0.0, PI, Color(0.82, 0.94, 0.98, 0.6 * a), 1.1)
+	for an: Dictionary in _anillos:
+		var r := float(an["r"])
+		_elipse(_ondas, Vector2(0, -1), r, r * 0.28, 0.0, TAU, Color(0.80, 0.93, 0.97, 0.32 * float(an["vida"]) * a), 0.9)
+	for g: Dictionary in _gotas:
+		_ondas.draw_circle(g["p"] as Vector2, 1.3, Color(0.9, 0.97, 1.0, clampf(float(g["vida"]) * 2.0, 0.0, 1.0)))

@@ -245,7 +245,7 @@ func puede_pisar(p: Vector2) -> bool:
 
 func en_agua(p: Vector2) -> bool:
 	var c := _muestra(p)
-	return c.g + c.r > 0.5
+	return c.g + c.r > 0.72  # solo dentro de la poza, no en el borde
 
 
 # ---------------------------------------------------------------- Bucle
@@ -277,6 +277,9 @@ func _process(delta: float) -> void:
 	_buscar_objetivos()
 	if _demo and bool(jugador.get("controles_activos")):
 		_demo_paso(delta)
+	if _demo:
+		var pp := get_viewport().get_canvas_transform() * jugador.global_position
+		print("POS %d %d %d %d" % [Engine.get_process_frames(), int(pp.x), int(pp.y), 1 if bool(jugador.get("en_el_agua")) else 0])
 	if Input.is_action_just_pressed("interactuar"):
 		_accion()
 	_autoguardado += delta
@@ -319,6 +322,8 @@ func _accion() -> void:
 		return
 	var o := _cercanos[0]
 	if is_instance_valid(o):
+		if str(o.get("id_mapa")) not in ["cueva", "poza"]:
+			jugador.call("accion")  # se agacha a recoger
 		o.call("interactuar", self)
 		hud.call("refrescar_recetas")
 
