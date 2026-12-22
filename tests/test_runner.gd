@@ -12,7 +12,7 @@ func _initialize() -> void:
 	await process_frame
 	J = root.get_node("Juego")
 	D = root.get_node("Datos")
-	for t: String in ["test_recetas_alcanzables", "test_fabricar_atomico", "test_marea", "test_indicadores", "test_comer", "test_guardado", "test_reloj", "test_zona_acantilados"]:
+	for t: String in ["test_recetas_alcanzables", "test_fabricar_atomico", "test_marea", "test_indicadores", "test_comer", "test_guardado", "test_reloj", "test_zona_acantilados", "test_poses_ines"]:
 		J.call("nueva_partida")
 		if await call(t) != true:
 			failed += 1
@@ -145,6 +145,53 @@ func test_zona_acantilados() -> bool:
 	J.set("tiempo", 360.0)  # marea alta
 	check(not bool(escena.call("puede_pisar", Vector2(1150, 340))), "con marea alta la plataforma queda bajo el agua")
 	check(bool(escena.call("puede_pisar", inicio)), "la marea alta no llega a la cueva")
+	# Capas: las rocas junto a la cueva no se pisan y los lugares donde Inés se agacha son roca seca
+	check(not bool(escena.call("puede_pisar", Vector2(290, 290))), "las rocas grandes junto a la cueva no se pisan")
+	for seco: Vector2 in [Vector2(415, 535), Vector2(398, 530), Vector2(318, 352), Vector2(300, 360), Vector2(765, 342), Vector2(812, 345)]:
+		check(not bool(escena.call("en_agua", seco)), "roca seca, no agua: %s" % str(seco))
+	check(bool(escena.call("en_agua", Vector2(560, 420))), "el centro de la poza grande es agua")
+	# Capas de dibujo: los parches del suelo siempre quedan debajo de Inés y Brea
+	var suelo: Node2D = escena.get("capa_suelo")
+	var personajes: Node2D = escena.get("entidades")
+	check(suelo.z_index < personajes.z_index, "la capa del suelo está debajo de los personajes")
+	check(suelo.get_child_count() >= 3, "los parches de madera y cuerda están en la capa del suelo")
+	for hijo: Node in (escena.get("escala") as Node2D).get_children():
+		if hijo is Sprite2D and str(hijo.name) != "" and hijo != escena.get("fondo"):
+			check((hijo as Sprite2D).z_index >= 30, "ningún dibujo suelto encima de los personajes salvo la vista de control")
+	# Todos los objetos se pueden alcanzar desde suelo pisable
+	for n: Node in root.get_tree().get_nodes_in_group("interactuable"):
+		var o := n as Node2D
+		var alcanzable := false
+		for ang in 16:
+			for r in [10.0, 25.0, 40.0, 55.0]:
+				if bool(escena.call("puede_pisar", o.position + Vector2(r, 0).rotated(TAU * ang / 16.0))):
+					alcanzable = true
+		check(alcanzable, "se puede llegar a %s" % str(o.get("id_mapa")))
 	escena.queue_free()
+	await process_frame
+	return true
+
+
+## Poses de Inés: en ninguna pose los pies dejan el suelo ni el bastón se separa de la mano.
+func test_poses_ines() -> bool:
+	var ines: Node2D = (load("res://scripts/pixel/jugador_pixel.gd") as GDScript).new()
+	root.add_child(ines)
+	await process_frame
+	var peor_pie := 0.0
+	var peor_mano := 0.0
+	for estado: Array in [[false, false, 0.0], [false, true, 0.0], [true, true, 0.0], [false, false, 0.5], [false, false, 1.0], [false, true, 0.0, 18.0]]:
+		var hundido: float = estado[3] if estado.size() > 3 else 0.0
+		for i in 24:
+			var fase := TAU * i / 24.0
+			var pose: Dictionary = ines.call("pose_para_prueba", fase, estado[0], estado[1], estado[2], hundido)
+			var pie_mas_bajo := -INF
+			for pie: Vector2 in pose["pies"]:
+				pie_mas_bajo = maxf(pie_mas_bajo, pie.y - hundido)
+			peor_pie = maxf(peor_pie, absf(pie_mas_bajo))
+			peor_mano = maxf(peor_mano, (pose["mano_cuerpo"] as Vector2).distance_to(pose["mano_baston"]))
+	print("Poses: el pie apoyado se aleja del suelo como máximo %.2f px; bastón-mano %.2f px" % [peor_pie, peor_mano])
+	check(peor_pie <= 2.0, "los pies quedan en el suelo en todas las poses")
+	check(peor_mano <= 1.0, "el bastón sigue a la mano en todas las poses")
+	ines.queue_free()
 	await process_frame
 	return true

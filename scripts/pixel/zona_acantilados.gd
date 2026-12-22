@@ -6,24 +6,16 @@ extends Node2D
 const MAPA := Vector2(1344, 664)
 const INICIO := Vector2(498, 306)
 
-## Por dónde se puede caminar (borde de la plataforma de roca, pozas incluidas).
-const CAMINABLE := [
-	Vector2(330, 236), Vector2(420, 228), Vector2(470, 232), Vector2(520, 245), Vector2(590, 255),
-	Vector2(640, 250), Vector2(700, 262), Vector2(760, 282), Vector2(790, 298), Vector2(850, 300),
-	Vector2(900, 305), Vector2(960, 320), Vector2(1030, 300), Vector2(1100, 290), Vector2(1190, 300),
-	Vector2(1240, 330), Vector2(1240, 370), Vector2(1190, 385), Vector2(1100, 390), Vector2(1010, 395),
-	Vector2(1000, 430), Vector2(985, 470), Vector2(1000, 520), Vector2(980, 550), Vector2(900, 555),
-	Vector2(860, 575), Vector2(760, 580), Vector2(700, 600), Vector2(700, 650), Vector2(590, 660),
-	Vector2(550, 650), Vector2(540, 612), Vector2(480, 640), Vector2(420, 655), Vector2(330, 660),
-	Vector2(230, 655), Vector2(180, 640), Vector2(160, 600), Vector2(175, 560), Vector2(180, 500),
-	Vector2(190, 470), Vector2(200, 440), Vector2(195, 400), Vector2(210, 360), Vector2(240, 320),
-	Vector2(290, 300), Vector2(320, 270),
-]
+## Las reglas del mapa están en capas.png (dibujada a mano, no se adivina por colores):
+##   rojo = suelo pisable · verde = agua donde se vadea (interior de las pozas) · azul = profundidad de la marea.
 ## La zona que cubre la marea está en el canal azul de mascara_agua.png (profundidad: 1 junto al mar).
-## Barriles pintados: no se puede atravesarlos (centro, radios).
-const OBSTACULOS := [[Vector2(812, 326), Vector2(26, 12)], [Vector2(421, 490), Vector2(32, 14)]]
+## Capas de dibujo (de atrás hacia adelante). Todo lo que se agrega al mapa va a una de estas.
+enum Capa { FONDO = -20, SUELO = -10, PERSONAJES = 0, FRENTE = 10, CIELO = 20, CONTROL = 30 }
 
 var escala: Node2D
+var capa_suelo: Node2D       ## Parches y marcas pintadas en el suelo: siempre debajo de los personajes
+var capa_frente: Node2D      ## Cosas que tapan a los personajes (rocas en primer plano)
+var capa_cielo: Node2D       ## Gaviotas
 var fondo: Sprite2D
 var entidades: Node2D
 var jugador: Node2D
@@ -33,7 +25,7 @@ var noche: CanvasModulate
 var luz: PointLight2D
 var camara: Camera2D
 var _mascara: Image
-var _caminable := PackedVector2Array()
+var _capas: Image
 var _objetivos: Array[Node] = []
 var _dia_visto := 1
 var _durmiendo := false
@@ -47,14 +39,15 @@ var _demo_espera := 0.0
 
 func _ready() -> void:
 	Juego.zona_nombre = "Acantilados de Tacana"
-	_caminable = PackedVector2Array(CAMINABLE)
 	RenderingServer.set_default_clear_color(Color("1d3b4f"))
 	escala = Node2D.new()
 	add_child(escala)
 	_crear_fondo()
-	entidades = Node2D.new()
+	capa_suelo = _nueva_capa("CapaSuelo", Capa.SUELO)
+	entidades = _nueva_capa("CapaPersonajes", Capa.PERSONAJES)
 	entidades.y_sort_enabled = true
-	escala.add_child(entidades)
+	capa_frente = _nueva_capa("CapaFrente", Capa.FRENTE)
+	capa_cielo = _nueva_capa("CapaCielo", Capa.CIELO)
 	_crear_puntos()
 	_crear_personajes()
 	for i in 3:
@@ -69,6 +62,8 @@ func _ready() -> void:
 	hud.connect("salir_al_menu", _salir_al_menu)
 	get_viewport().size_changed.connect(_ajustar_escala)
 	_ajustar_escala()
+	if OS.get_cmdline_user_args().has("--ver-capas"):
+		_mostrar_capas()
 	if OS.get_cmdline_user_args().has("--sin-intro"):
 		Juego.mostrar_intro = false
 	if Juego.mostrar_intro:
@@ -89,6 +84,24 @@ func _ready() -> void:
 	_dia_visto = Juego.dia_actual()
 
 
+## Vista de control: tiñe de rojo lo no pisable y de azul el agua (godot ... -- --ver-capas).
+func _mostrar_capas() -> void:
+	var img := Image.create(_capas.get_width(), _capas.get_height(), false, Image.FORMAT_RGBA8)
+	for y in _capas.get_height():
+		for x in _capas.get_width():
+			var c := _capas.get_pixel(x, y)
+			if c.r < 0.5:
+				img.set_pixel(x, y, Color(0.8, 0.0, 0.0, 0.45))
+			elif c.g > 0.5:
+				img.set_pixel(x, y, Color(0.0, 0.4, 1.0, 0.45))
+	var s := Sprite2D.new()
+	s.texture = ImageTexture.create_from_image(img)
+	s.centered = false
+	s.z_index = Capa.CONTROL
+	s.z_as_relative = false
+	escala.add_child(s)
+
+
 func _empezar() -> void:
 	jugador.set("controles_activos", true)
 	Juego.avisar("Brea está contigo. Busca comida en las pozas antes de que suba la marea.")
@@ -103,6 +116,15 @@ func _ajustar_escala() -> void:
 		camara.limit_bottom = int(MAPA.y * s)
 
 
+func _nueva_capa(nombre: String, z: int) -> Node2D:
+	var c := Node2D.new()
+	c.name = nombre
+	c.z_index = z
+	c.z_as_relative = false
+	escala.add_child(c)
+	return c
+
+
 func _crear_fondo() -> void:
 	fondo = Sprite2D.new()
 	fondo.texture = load("res://arte/zonas/acantilados/fondo.png") as Texture2D
@@ -112,10 +134,15 @@ func _crear_fondo() -> void:
 	var tex_mascara := load("res://arte/zonas/acantilados/mascara_agua.png") as Texture2D
 	mat.set_shader_parameter("mascara", tex_mascara)
 	fondo.material = mat
+	fondo.z_index = Capa.FONDO
+	fondo.z_as_relative = false
 	escala.add_child(fondo)
 	_mascara = tex_mascara.get_image()
 	if _mascara.is_compressed():
 		_mascara.decompress()
+	_capas = (load("res://arte/zonas/acantilados/capas.png") as Texture2D).get_image()
+	if _capas.is_compressed():
+		_capas.decompress()
 
 
 func _parche(nombre: String, pos: Vector2) -> Sprite2D:
@@ -123,7 +150,7 @@ func _parche(nombre: String, pos: Vector2) -> Sprite2D:
 	p.texture = load("res://arte/zonas/acantilados/parche_%s.png" % nombre) as Texture2D
 	p.centered = false
 	p.position = pos
-	escala.add_child(p)
+	capa_suelo.add_child(p)
 	return p
 
 
@@ -160,7 +187,7 @@ func _crear_personajes() -> void:
 	jugador = preload("res://scripts/pixel/jugador_pixel.gd").new()
 	jugador.set("zona", self)
 	var pos := Juego.pos_jugador
-	jugador.position = pos if Geometry2D.is_point_in_polygon(pos, _caminable) else INICIO
+	jugador.position = pos if puede_pisar(pos) else INICIO
 	entidades.add_child(jugador)
 	camara = Camera2D.new()
 	camara.limit_left = 0
@@ -191,7 +218,7 @@ func _crear_personajes() -> void:
 func _crear_gaviota(pos: Vector2) -> void:
 	var gv := preload("res://scripts/pixel/gaviota.gd").new()
 	gv.position = pos
-	escala.add_child(gv)
+	capa_cielo.add_child(gv)
 
 
 func _reponer_cangrejos() -> void:
@@ -213,12 +240,12 @@ func inundacion() -> float:
 
 
 func _muestra(p: Vector2) -> Color:
-	var x := clampi(int(p.x), 0, _mascara.get_width() - 1)
-	var y := clampi(int(p.y), 0, _mascara.get_height() - 1)
-	return _mascara.get_pixel(x, y)
+	var x := clampi(int(p.x), 0, _capas.get_width() - 1)
+	var y := clampi(int(p.y), 0, _capas.get_height() - 1)
+	return _capas.get_pixel(x, y)
 
 
-## Zona que la marea alta puede cubrir (canal azul de la máscara).
+## Zona que la marea alta puede cubrir (capa azul).
 func en_zona_inundable(p: Vector2) -> bool:
 	return _muestra(p).b > 0.02
 
@@ -229,23 +256,16 @@ func cubierto_por_marea(p: Vector2) -> bool:
 	return b > 0.02 and b > 1.0 - inundacion() + 0.08  # el agua muy baja de la orilla sí se puede pisar
 
 
+## Suelo pisable (capa roja) que la marea no esté cubriendo.
 func puede_pisar(p: Vector2) -> bool:
-	if not Geometry2D.is_point_in_polygon(p, _caminable):
+	if p.x < 0.0 or p.y < 0.0 or p.x >= MAPA.x or p.y >= MAPA.y:
 		return false
-	for o: Array in OBSTACULOS:
-		var c: Vector2 = o[0]
-		var r: Vector2 = o[1]
-		var d := (p - c) / r
-		if d.length_squared() < 1.0:
-			return false
-	if cubierto_por_marea(p):
-		return false
-	return true
+	return _muestra(p).r > 0.5 and not cubierto_por_marea(p)
 
 
+## Dentro de una poza (capa verde): ahí Inés se hunde hasta media pierna.
 func en_agua(p: Vector2) -> bool:
-	var c := _muestra(p)
-	return c.g + c.r > 0.72  # solo dentro de la poza, no en el borde
+	return _muestra(p).g > 0.5
 
 
 # ---------------------------------------------------------------- Bucle

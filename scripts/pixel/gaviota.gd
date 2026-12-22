@@ -9,7 +9,6 @@ var _base_y := 0.0
 
 func _ready() -> void:
 	texture = load("res://arte/personajes/gaviota.png") as Texture2D
-	z_index = 40
 	_t = randf() * 10.0
 	_base_y = position.y
 	velocidad = randf_range(38.0, 70.0)

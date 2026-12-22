@@ -8,6 +8,8 @@ const OFFSET := Vector2(-36, -101)   ## Esquina del dibujo respecto a los pies
 const CADERA_IZQ := Vector2(25, 70)  ## Pivotes en píxeles del dibujo
 const CADERA_DER := Vector2(40, 70)
 const MANO := Vector2(56, 50)
+const CINTURA := Vector2(32, 72)    ## El cuerpo se inclina desde aquí
+const LARGO_PIERNA := 31.0
 const HUNDIMIENTO := 18.0        ## Cuánto se hunde dentro de una poza
 
 var corriendo := false
@@ -38,7 +40,7 @@ func _ready() -> void:
 	add_child(_figura)
 	_pierna_der = _pieza("ines_pierna_der", CADERA_DER)
 	_pierna_izq = _pieza("ines_pierna_izq", CADERA_IZQ)
-	_cuerpo = _pieza("ines_cuerpo", Vector2.ZERO)
+	_cuerpo = _pieza("ines_cuerpo", CINTURA)
 	_baston = _pieza("ines_baston", MANO)
 	_ondas = Node2D.new()
 	_ondas.draw.connect(_dibujar_ondas)
@@ -117,21 +119,53 @@ func _animar(_delta: float) -> void:
 		_fase = lerpf(_fase, roundf(_fase / PI) * PI, 0.2)  # junta los pies al parar
 		bote = sin(_t * 2.2) * 0.6  # respiración
 	var giro := sin(_fase) * amplitud
-	# Recoger: el cuerpo baja y las piernas se doblan
-	var p := sin(PI * (1.0 - _agachado / 0.5)) if _agachado > 0.0 else 0.0
-	var baja := p * 15.0
-	var y := _hundido + bote + baja
-	_pierna_izq.rotation = giro
-	_pierna_der.rotation = -giro
-	_pierna_izq.position = (_pierna_izq.get_meta("base") as Vector2) + Vector2(0, _hundido + baja)
-	_pierna_der.position = (_pierna_der.get_meta("base") as Vector2) + Vector2(0, _hundido + baja)
-	_pierna_izq.scale.y = 1.0 - p * 0.45
-	_pierna_der.scale.y = 1.0 - p * 0.45
-	_cuerpo.position = (_cuerpo.get_meta("base") as Vector2) + Vector2(0, y)
-	_cuerpo.rotation = p * 0.22
-	_baston.position = (_baston.get_meta("base") as Vector2) + Vector2(p * 6.0, y)
-	_baston.rotation = -sin(_fase) * amplitud * 0.3 + p * 0.25
+	_aplicar_pose(giro, bote, inclinacion, _progreso_agachado())
+
+
+## Progreso del gesto de recoger: 0 = de pie, 1 = inclinada del todo (sube y baja en 0,5 s).
+func _progreso_agachado() -> float:
+	return sin(PI * (1.0 - _agachado / 0.5)) if _agachado > 0.0 else 0.0
+
+
+## Coloca las piezas. Regla: los pies nunca dejan el suelo y el bastón sigue a la mano.
+## Recoger = inclinarse desde la cintura abriendo un poco las piernas (sin aplastarlas).
+func _aplicar_pose(giro: float, bote: float, inclinacion: float, p: float) -> void:
+	var abre := p * 0.22                       # piernas un poco abiertas al inclinarse
+	var giro_izq := giro + abre
+	var giro_der := -giro - abre
+	# Bajar la cadera lo justo para que el pie más girado siga apoyado
+	var caida := LARGO_PIERNA * (1.0 - cos(maxf(absf(giro_izq), absf(giro_der))))
+	var cadera_y := _hundido + caida
+	_pierna_izq.rotation = giro_izq
+	_pierna_der.rotation = giro_der
+	_pierna_izq.scale = Vector2.ONE
+	_pierna_der.scale = Vector2.ONE
+	_pierna_izq.position = (_pierna_izq.get_meta("base") as Vector2) + Vector2(0, cadera_y)
+	_pierna_der.position = (_pierna_der.get_meta("base") as Vector2) + Vector2(0, cadera_y)
+	var rot_cuerpo := p * 0.5
+	_cuerpo.rotation = rot_cuerpo
+	_cuerpo.position = (_cuerpo.get_meta("base") as Vector2) + Vector2(0, cadera_y + bote * (1.0 - p))
+	# La mano gira con el cuerpo alrededor de la cintura; el bastón cuelga de ella
+	var mano := (MANO - CINTURA).rotated(rot_cuerpo) + CINTURA + OFFSET + Vector2(0, cadera_y + bote * (1.0 - p))
+	_baston.position = mano
+	_baston.rotation = -giro * 0.3 + rot_cuerpo * 0.6
 	_figura.rotation = inclinacion
+
+
+## Para las pruebas: pies, cintura y mano en coordenadas de la figura con una pose dada.
+func pose_para_prueba(fase: float, corre: bool, anda: bool, agachado: float, hundido: float) -> Dictionary:
+	_fase = fase
+	corriendo = corre
+	andando = anda
+	_hundido = hundido
+	var amplitud := (0.46 if corre else 0.32) if anda else 0.0
+	var bote := absf(sin(fase)) * (3.0 if corre else 2.0) if anda else 0.0
+	_aplicar_pose(sin(fase) * amplitud, bote, 0.0, agachado)
+	var pies: Array[Vector2] = []
+	for pierna: Sprite2D in [_pierna_izq, _pierna_der]:
+		pies.append(pierna.position + Vector2(0, LARGO_PIERNA).rotated(pierna.rotation))
+	var mano_cuerpo := _cuerpo.position + (MANO - CINTURA).rotated(_cuerpo.rotation)
+	return {"pies": pies, "mano_cuerpo": mano_cuerpo, "mano_baston": _baston.position, "cintura": _cuerpo.position}
 
 
 func _actualizar_agua(delta: float, movido: float) -> void:
